@@ -38,21 +38,12 @@
           </span>
           <div class="brand-text">
             <span class="brand-title">Paper to Code</span>
-            <span class="brand-sub">Benchmark studio</span>
           </div>
         </div>
-        <button type="button" class="b3-btn b3-btn-raised" data-icon data-size="sm" id="theme-toggle" aria-label="Toggle color theme" title="Toggle light/dark theme">
-          <svg class="theme-icon-dark" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
-          </svg>
-          <svg class="theme-icon-light" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
-          </svg>
-        </button>
       </div>
 
       <div class="sidebar-actions">
-        <button type="button" class="b3-btn b3-btn-raised btn-full" id="new-notebook-btn">
+        <button type="button" class="b3-btn b3-btn-raised btn-full" data-size="sm" id="new-notebook-btn">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M12 5v14"/><path d="M5 12h14"/>
           </svg>
@@ -68,11 +59,6 @@
       <nav class="notebook-list" id="notebook-list" aria-label="Saved paper notebooks">
         <div class="empty-rail">No notebooks yet. Pick a classic paper or enter any arXiv ID.</div>
       </nav>
-
-      <div class="sidebar-footer" id="sidebar-connection">
-        <span class="b3-live-dot" id="conn-dot" aria-hidden="true"></span>
-        <span class="conn-label" id="auth-pill">Connecting...</span>
-      </div>
     </aside>
 
     <!-- Mobile Backdrop -->
@@ -82,49 +68,56 @@
     <main class="main-area" id="main-area">
       <!-- Top Command Header -->
       <header class="topbar">
-        <button type="button" class="b3-btn b3-btn-raised mobile-only" data-icon data-size="sm" id="sidebar-toggle" aria-label="Toggle notebooks sidebar" aria-expanded="false">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="18" y2="18"/>
-          </svg>
-        </button>
-        <form class="search-form" id="paper-form" autocomplete="off">
-          <label for="paper-input" class="visually-hidden">arXiv paper ID or topic search</label>
-          <div class="search-input-wrap b3-sunken">
-            <svg class="search-lead-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
-            </svg>
-            <input
-              type="text"
-              id="paper-input"
-              name="query"
-              placeholder="arXiv ID (1706.03762, 2106.09685) or topic search..."
-              spellcheck="false"
-              required
-            >
-            <kbd class="kbd-hint mono" aria-hidden="true">/</kbd>
+        <div class="topbar-inner">
+          <div class="topbar-left">
+            <button type="button" class="b3-btn b3-btn-raised mobile-only" data-icon data-size="sm" id="sidebar-toggle" aria-label="Toggle notebooks sidebar" aria-expanded="false">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="18" y2="18"/>
+              </svg>
+            </button>
+            <form class="search-form" id="paper-form" autocomplete="off">
+              <label for="paper-input" class="visually-hidden">arXiv paper ID or topic search</label>
+              <div class="search-input-wrap b3-sunken">
+                <svg class="search-lead-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+                </svg>
+                <input
+                  type="text"
+                  id="paper-input"
+                  name="query"
+                  placeholder="arXiv ID or topic..."
+                  spellcheck="false"
+                  required
+                >
+                <kbd class="kbd-hint mono" aria-hidden="true">/</kbd>
+              </div>
+              <button type="button" class="b3-btn b3-btn-raised" id="search-arxiv-btn">
+                <span id="search-arxiv-label">Search</span>
+              </button>
+              <button type="submit" class="b3-btn b3-btn-brand" id="reproduce-btn">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polygon points="6 3 20 12 6 21 6 3"/>
+                </svg>
+                <span>Reproduce</span>
+              </button>
+            </form>
           </div>
-          <label class="repair-select-wrap" title="Maximum automatic self-repair loops if unit tests fail">
-            <span>Auto-repair</span>
-            <select id="repair-attempts" aria-label="Maximum repair attempts">
-              <option value="0">0</option>
-              <option value="1">1</option>
-              <option value="2" selected>2</option>
-              <option value="3">3</option>
-            </select>
-          </label>
-          <button type="button" class="b3-btn b3-btn-raised" id="search-arxiv-btn">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
-            </svg>
-            <span id="search-arxiv-label">Search arXiv</span>
-          </button>
-          <button type="submit" class="b3-btn b3-btn-brand" id="reproduce-btn">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <polygon points="6 3 20 12 6 21 6 3"/>
-            </svg>
-            <span>Reproduce</span>
-          </button>
-        </form>
+          <div class="b3-topbar-right">
+            <span class="b3-status-inline" id="status-inline" data-tone="live">
+              <span class="b3-live-dot" id="conn-dot" aria-hidden="true"></span>
+              <span id="auth-pill">Ready</span>
+            </span>
+            <span class="b3-vdiv" aria-hidden="true"></span>
+            <button type="button" class="b3-btn b3-btn-raised" data-icon data-size="sm" id="theme-toggle" aria-label="Toggle color theme" title="Toggle light/dark theme">
+              <svg class="theme-icon-dark" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+              </svg>
+              <svg class="theme-icon-light" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
+              </svg>
+            </button>
+          </div>
+        </div>
       </header>
 
       <!-- Live Search Results Tray -->
@@ -195,59 +188,56 @@
 
         <!-- Active Notebook Workbench -->
         <section class="notebook-view" id="notebook-view" hidden>
-          <!-- AppPageHeader: Meta & Actions Row, Full-Width Paper Title, Authors & Quiet Verified Line -->
+          <!-- AppPageHeader: Crisp Title + 1-Line Metadata + Matched 32px Trace & Export Menu -->
           <header class="nb-page-header">
-            <div class="nb-header-top">
-              <div class="nb-meta-row">
-                <span class="b3-pill" data-tone="quiet" id="nb-arxiv-id">arXiv</span>
-                <span class="nb-date" id="nb-published"></span>
-                <div class="nb-categories" id="nb-categories"></div>
+            <div class="nb-header-row">
+              <div class="nb-title-block">
+                <h1 class="b3-title nb-title" id="nb-title">Loading paper...</h1>
+                <div class="nb-meta-line tabular-nums" id="nb-meta-line"></div>
               </div>
               <div class="nb-header-actions">
-                <a class="b3-btn b3-btn-raised" data-size="xs" id="nb-pdf-link" href="#" target="_blank" rel="noopener noreferrer" hidden>
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>
+                <button type="button" class="b3-btn b3-btn-raised" data-size="sm" id="toggle-trace-btn" aria-expanded="false">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
                   </svg>
-                  <span>arXiv PDF</span>
-                </a>
-                <a class="b3-btn b3-btn-raised" data-size="xs" id="nb-export-py" href="#" download>
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>
-                  </svg>
-                  <span>Export .py</span>
-                </a>
-                <a class="b3-btn b3-btn-raised" data-size="xs" id="nb-export-json" href="#" download>
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1"/><path d="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1"/>
-                  </svg>
-                  <span>JSON</span>
-                </a>
-                <span class="action-divider" aria-hidden="true"></span>
-                <button type="button" class="b3-btn b3-btn-ghost nb-delete-btn" data-size="xs" id="nb-delete-btn" title="Delete notebook">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
-                  </svg>
-                  <span>Delete</span>
+                  <span>Trace</span>
                 </button>
+                <details class="b3-menu" id="nb-export-menu">
+                  <summary class="b3-btn b3-btn-raised" data-size="sm" aria-haspopup="menu">
+                    <span>Export</span>
+                    <svg class="menu-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="m6 9 6 6 6-6"/>
+                    </svg>
+                  </summary>
+                  <div class="b3-menu-panel" role="menu">
+                    <a class="b3-menu-item" role="menuitem" id="nb-pdf-link" href="#" target="_blank" rel="noopener noreferrer" hidden>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>
+                      </svg>
+                      <span>arXiv PDF</span>
+                    </a>
+                    <a class="b3-menu-item" role="menuitem" id="nb-export-py" href="#" download>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>
+                      </svg>
+                      <span>Export .py</span>
+                    </a>
+                    <a class="b3-menu-item" role="menuitem" id="nb-export-json" href="#" download>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1"/><path d="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1"/>
+                      </svg>
+                      <span>Export JSON</span>
+                    </a>
+                    <div class="b3-menu-sep" role="separator"></div>
+                    <button type="button" class="b3-menu-item" role="menuitem" data-tone="danger" id="nb-delete-btn">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+                      </svg>
+                      <span>Delete</span>
+                    </button>
+                  </div>
+                </details>
               </div>
-            </div>
-            <div class="nb-title-block">
-              <h1 class="b3-title nb-title" id="nb-title">Loading paper...</h1>
-              <div class="nb-authors" id="nb-authors"></div>
-            </div>
-
-            <!-- Quiet Verified Status Row (shown when completed, replacing loud 5-box pipeline card) -->
-            <div class="verified-row" id="nb-verified-row" hidden>
-              <div class="verified-left">
-                <span class="verified-icon" id="verified-icon" aria-hidden="true"></span>
-                <span class="verified-text" id="verified-summary">Verified in Firecracker</span>
-              </div>
-              <button type="button" class="b3-btn b3-btn-raised" data-size="xs" id="toggle-trace-btn" aria-expanded="false">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
-                </svg>
-                <span>Trace</span>
-              </button>
             </div>
           </header>
 
@@ -258,7 +248,7 @@
                 <span class="b3-live-dot" id="timeline-dot" aria-hidden="true"></span>
                 <span class="timeline-summary-text" id="timeline-summary">Initializing pipeline...</span>
               </div>
-              <button type="button" class="b3-btn b3-btn-raised" data-size="xs" id="toggle-trace-live-btn" aria-expanded="false">
+              <button type="button" class="b3-btn b3-btn-raised" data-size="sm" id="toggle-trace-live-btn" aria-expanded="false">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
                 </svg>
@@ -318,21 +308,21 @@
             </div>
           </section>
 
-          <!-- Main Above-the-Fold Split Grid: Paper Brief & Benchmark | Hyperparameter Studio -->
+          <!-- Main Above-the-Fold Split Grid: Benchmark | Parameters -->
           <div class="split-grid">
-            <!-- Left OvCard: Paper Brief, Live Benchmark Chart, Core Equations / algorithm.py / benchmark.py -->
-            <section class="b3-card" data-kind="box" aria-label="Paper brief, benchmark comparison, and source code">
+            <!-- Left OvCard: Benchmark Summary, Live Comparison Chart, Core Equations / Source -->
+            <section class="b3-card" data-kind="box" aria-label="Paper brief &amp; benchmark">
               <div class="b3-panel-head">
-                <h2 class="b3-heading">Paper brief &amp; benchmark</h2>
+                <h2 class="b3-heading">Benchmark</h2>
                 <div class="b3-seg" role="tablist" aria-label="Paper brief and source code views" id="brief-tablist">
-                  <button type="button" role="tab" id="tab-brief" aria-selected="true" data-panel="panel-brief">Brief &amp; chart</button>
+                  <button type="button" role="tab" id="tab-brief" aria-selected="true" data-panel="panel-brief">Brief</button>
                   <button type="button" role="tab" id="tab-algorithm" aria-selected="false" data-panel="panel-algorithm">algorithm.py</button>
                   <button type="button" role="tab" id="tab-benchmark" aria-selected="false" data-panel="panel-benchmark">benchmark.py</button>
                 </div>
               </div>
 
               <div class="b3-card-body brief-panels">
-                <!-- Tab 1: Structured Brief + Live Benchmark Comparison Chart + Core Equations -->
+                <!-- Tab 1: Concise Summary + Live Benchmark Comparison Chart + Core Equations -->
                 <div role="tabpanel" id="panel-brief" aria-labelledby="tab-brief" tabindex="0">
                   <div class="panel-inner-stack">
                     <div class="brief-structured" id="nb-summary"></div>
@@ -349,7 +339,6 @@
                     <div class="equations-block" id="nb-equations-block" hidden>
                       <div class="section-sub-head">
                         <span class="b3-group-label">Core equations</span>
-                        <span class="b3-label tabular-nums" id="eq-count">0 equations</span>
                       </div>
                       <div class="eq-grid-wrap">
                         <ul class="eq-grid" role="list" id="nb-equations"></ul>
@@ -364,13 +353,13 @@
                     <div class="code-inline-bar">
                       <span class="b3-label">Generated implementation</span>
                       <div class="panel-head-controls">
-                        <button type="button" class="b3-btn b3-btn-raised" data-size="xs" id="toggle-edit-algo">
+                        <button type="button" class="b3-btn b3-btn-raised" data-size="sm" id="toggle-edit-algo">
                           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>
                           </svg>
                           <span id="toggle-edit-algo-label">Edit</span>
                         </button>
-                        <button type="button" class="b3-btn b3-btn-raised" data-size="xs" id="copy-algo-btn">
+                        <button type="button" class="b3-btn b3-btn-raised" data-size="sm" id="copy-algo-btn">
                           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
                           </svg>
@@ -388,7 +377,7 @@
                   <div class="panel-inner-stack">
                     <div class="code-inline-bar">
                       <span class="b3-label">Parameterized sweep runner</span>
-                      <button type="button" class="b3-btn b3-btn-raised" data-size="xs" id="copy-bench-btn">
+                      <button type="button" class="b3-btn b3-btn-raised" data-size="sm" id="copy-bench-btn">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                           <rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
                         </svg>
@@ -401,13 +390,13 @@
               </div>
             </section>
 
-            <!-- Right OvCard: Interactive Hyperparameter Studio -->
+            <!-- Right OvCard: Clean Parameter Controls & Sandbox Re-run -->
             <section class="b3-card" data-kind="box" aria-label="Hyperparameter studio and sandbox re-run">
               <div class="b3-panel-head">
-                <h2 class="b3-heading">Hyperparameter studio</h2>
+                <h2 class="b3-heading">Parameters</h2>
                 <div class="panel-head-controls">
-                  <button type="button" class="b3-btn b3-btn-raised" data-size="xs" id="toggle-json-params">Raw JSON</button>
-                  <button type="button" class="b3-btn b3-btn-raised" data-size="xs" id="reset-params-btn">
+                  <button type="button" class="b3-btn b3-btn-raised" data-size="sm" id="toggle-json-params">JSON</button>
+                  <button type="button" class="b3-btn b3-btn-raised" data-size="sm" id="reset-params-btn">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                       <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>
                     </svg>
@@ -424,44 +413,22 @@
                   <textarea id="params-json-input" class="mono code-textarea" rows="6" spellcheck="false"></textarea>
                 </div>
 
-                <label class="checkbox-row">
-                  <input type="checkbox" id="override-code-toggle">
-                  <span>Include inline <code class="mono">algorithm.py</code> edits &amp; re-run tests</span>
+                <label class="toggle-row toggle-row--inline" for="override-code-toggle" title="Include inline algorithm.py edits and re-run unit tests">
+                  <span class="param-label">Use inline edits</span>
+                  <input type="checkbox" class="b3-switch" id="override-code-toggle">
                 </label>
 
-                <div class="rerun-bar">
-                  <button type="button" class="b3-btn b3-btn-brand btn-rerun" id="rerun-btn" disabled>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <polygon points="6 3 20 12 6 21 6 3"/>
-                    </svg>
-                    <span id="rerun-btn-label">Re-run in sandbox</span>
-                    <kbd class="kbd-inline mono" aria-hidden="true">&#8984;&#9166;</kbd>
-                  </button>
-                </div>
-
-                <div class="run-recap-inset" id="run-recap-inset">
-                  <div class="recap-head">
-                    <span class="b3-group-label">Last benchmark run</span>
-                    <span class="b3-pill tabular-nums" data-tone="quiet" id="recap-run-badge">Pending</span>
+                <div class="studio-footer">
+                  <div class="rerun-bar">
+                    <button type="button" class="b3-btn b3-btn-brand btn-rerun" id="rerun-btn" disabled>
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polygon points="6 3 20 12 6 21 6 3"/>
+                      </svg>
+                      <span id="rerun-btn-label">Re-run</span>
+                      <kbd class="kbd-inline mono" aria-hidden="true">&#8984;&#9166;</kbd>
+                    </button>
                   </div>
-                  <dl class="recap-grid">
-                    <div class="recap-item">
-                      <dt>Config</dt>
-                      <dd class="tabular-nums" id="recap-config">—</dd>
-                    </div>
-                    <div class="recap-item">
-                      <dt>Sandbox</dt>
-                      <dd class="tabular-nums" id="sandbox-telemetry">Ready to run parameter sweep</dd>
-                    </div>
-                    <div class="recap-item" id="extra-metrics-wrap" hidden>
-                      <dt>Measured</dt>
-                      <dd class="tabular-nums" id="metrics-strip">—</dd>
-                    </div>
-                    <div class="recap-item">
-                      <dt>Runs</dt>
-                      <dd class="tabular-nums" id="recap-history">0 saved</dd>
-                    </div>
-                  </dl>
+                  <div class="run-status-line tabular-nums" id="run-recap-inset">Ready for parameter sweep</div>
                 </div>
               </div>
             </section>
@@ -523,7 +490,7 @@
                 <button type="button" role="tab" id="tab-events" aria-selected="false" data-panel="panel-events">Events</button>
               </div>
               <div class="panel-head-controls">
-                <button type="button" class="b3-btn b3-btn-raised" data-size="xs" id="copy-code-btn">
+                <button type="button" class="b3-btn b3-btn-raised" data-size="sm" id="copy-code-btn">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
                   </svg>

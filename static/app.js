@@ -48,13 +48,13 @@
     drawerBackdrop: $("drawer-backdrop"),
     themeToggle: $("theme-toggle"),
     newNotebookBtn: $("new-notebook-btn"),
+    statusInline: $("status-inline"),
     connDot: $("conn-dot"),
     authPill: $("auth-pill"),
     notebookCount: $("notebook-count"),
     notebookList: $("notebook-list"),
     paperForm: $("paper-form"),
     paperInput: $("paper-input"),
-    repairAttempts: $("repair-attempts"),
     searchArxivBtn: $("search-arxiv-btn"),
     searchArxivLabel: $("search-arxiv-label"),
     reproduceBtn: $("reproduce-btn"),
@@ -69,18 +69,13 @@
     welcomeView: $("welcome-view"),
     quickpicksGrid: $("quickpicks-grid"),
     notebookView: $("notebook-view"),
-    nbArxivId: $("nb-arxiv-id"),
-    nbPublished: $("nb-published"),
     nbTitle: $("nb-title"),
-    nbAuthors: $("nb-authors"),
-    nbCategories: $("nb-categories"),
+    nbMetaLine: $("nb-meta-line"),
+    nbExportMenu: $("nb-export-menu"),
     nbPdfLink: $("nb-pdf-link"),
     nbExportPy: $("nb-export-py"),
     nbExportJson: $("nb-export-json"),
     nbDeleteBtn: $("nb-delete-btn"),
-    nbVerifiedRow: $("nb-verified-row"),
-    verifiedIcon: $("verified-icon"),
-    verifiedSummary: $("verified-summary"),
     toggleTraceBtn: $("toggle-trace-btn"),
     toggleTraceLiveBtn: $("toggle-trace-live-btn"),
     closeTraceBtn: $("close-trace-btn"),
@@ -107,7 +102,6 @@
     nbBenchLegend: $("nb-bench-legend"),
     nbBenchSvg: $("nb-bench-svg"),
     nbBenchCaption: $("nb-bench-caption"),
-    eqCount: $("eq-count"),
     nbEquationsBlock: $("nb-equations-block"),
     nbSummary: $("nb-summary"),
     nbEquations: $("nb-equations"),
@@ -125,12 +119,7 @@
     overrideCodeToggle: $("override-code-toggle"),
     rerunBtn: $("rerun-btn"),
     rerunBtnLabel: $("rerun-btn-label"),
-    recapRunBadge: $("recap-run-badge"),
-    recapConfig: $("recap-config"),
-    recapHistory: $("recap-history"),
-    sandboxTelemetry: $("sandbox-telemetry"),
-    extraMetricsWrap: $("extra-metrics-wrap"),
-    metricsStrip: $("metrics-strip"),
+    runStatusLine: $("run-recap-inset"),
     activeRunCaption: $("active-run-caption"),
     chartTimingPill: $("chart-timing-pill"),
     downloadSvgBtn: $("download-svg-btn"),
@@ -148,6 +137,19 @@
     runStderr: $("run-stderr"),
     eventsList: $("events-list"),
   };
+
+  function setStatusIndicator(tone, label) {
+    if (els.statusInline) els.statusInline.dataset.tone = tone;
+    if (els.authPill) els.authPill.textContent = label;
+  }
+
+  function restoreIdleStatus() {
+    if (state.config && state.config.demo_mode) {
+      setStatusIndicator("warning", "Demo");
+    } else {
+      setStatusIndicator("live", "Ready");
+    }
+  }
 
   function escapeHtml(str) {
     return String(str ?? "")
@@ -781,23 +783,49 @@
     return [{ label: "Overview", body: flat }];
   }
 
+  function extractConciseSummary(markdown) {
+    const items = parseStructuredBrief(markdown);
+    if (!items.length) return "";
+    const sentences = [];
+    for (const item of items) {
+      const cleaned = String(item.body || "")
+        .replace(/^[*_]+|[*_]+$/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+      if (!cleaned) continue;
+      const parts = cleaned.match(/[^.!?]+[.!?]+/g) || [cleaned];
+      for (const part of parts) {
+        const s = part.trim();
+        if (s && !sentences.includes(s)) {
+          sentences.push(s);
+          break; // 1 crisp sentence per structured section
+        }
+      }
+      if (sentences.length >= 2) break;
+    }
+    if (sentences.length < 2 && items[0]) {
+      const parts = String(items[0].body || "").replace(/\s+/g, " ").trim().match(/[^.!?]+[.!?]+/g) || [];
+      for (const part of parts.slice(1)) {
+        const s = part.trim();
+        if (s && !sentences.includes(s)) {
+          sentences.push(s);
+          if (sentences.length >= 2) break;
+        }
+      }
+    }
+    return sentences.slice(0, 2).join(" ");
+  }
+
   function renderProse(container, markdown) {
     container.textContent = "";
-    const items = parseStructuredBrief(markdown);
-    if (!items.length) {
-      container.appendChild(el("p", { text: "Synthesizing paper summary..." }));
+    const summaryText = extractConciseSummary(markdown);
+    if (!summaryText) {
+      container.appendChild(el("p", { class: "brief-summary", text: "Synthesizing paper summary..." }));
       return;
     }
-    const list = el("ul", { class: "brief-list", role: "list" });
-    for (const item of items) {
-      const li = el("li", { class: "brief-item", title: item.body });
-      if (item.label) {
-        li.appendChild(el("strong", { class: "brief-item-label", text: `${item.label}:` }));
-      }
-      renderInlineText(li, item.body);
-      list.appendChild(li);
-    }
-    container.appendChild(list);
+    const p = el("p", { class: "brief-summary" });
+    renderInlineText(p, summaryText);
+    container.appendChild(p);
   }
 
   function renderPythonLine(lineContainer, line) {
@@ -1558,7 +1586,11 @@
 
     const isCompleted = status === "completed";
     els.timelineCard.hidden = isCompleted;
-    els.nbVerifiedRow.hidden = !isCompleted;
+    if (status === "queued" || status === "running") {
+      setStatusIndicator("live", "Running");
+    } else if (!state.rerunning) {
+      restoreIdleStatus();
+    }
 
     els.timelineSummary.textContent = latestMsg;
     if (els.timelineDot) {
@@ -1616,7 +1648,7 @@
     const schema = nb.param_schema || [];
     if (!schema.length) {
       els.paramsSliders.appendChild(
-        el("div", { class: "param-desc", text: "Parameters will appear once synthesis finishes." })
+        el("div", { class: "param-empty", text: "Parameters will appear once synthesis finishes." })
       );
       syncParamsJson();
       return;
@@ -1626,28 +1658,23 @@
       const key = spec.name;
       const val = state.currentParams[key] !== undefined ? state.currentParams[key] : spec.default;
       const ptype = String(spec.type || "float").toLowerCase();
-      const cleanLabel = toSentenceCase(spec.label || humanizeMetricKey(key));
-      const descId = spec.description ? `param-${key}-desc` : undefined;
+      const cleanLabel = toSentenceCase(spec.label || humanizeMetricKey(key)).replace(/\bdimension\b/i, "dim");
+      const tip = spec.description || undefined;
 
       if (ptype === "bool") {
         const input = el("input", {
           type: "checkbox",
+          class: "b3-switch",
           id: `param-${key}`,
-          "aria-describedby": descId,
         });
         input.checked = Boolean(val);
         input.addEventListener("change", () => {
           state.currentParams[key] = input.checked;
           syncParamsJson();
         });
-        const descNode = spec.description ? el("span", { class: "param-desc", id: descId, title: spec.description }) : null;
-        if (descNode) renderInlineText(descNode, spec.description);
-        const row = el("div", { class: "param-row" }, [
-          el("label", { class: "checkbox-row", for: `param-${key}` }, [
-            input,
-            el("span", { class: "param-label", text: cleanLabel }),
-          ]),
-          descNode,
+        const row = el("label", { class: "toggle-row", for: `param-${key}`, title: tip }, [
+          el("span", { class: "param-label", text: cleanLabel }),
+          input,
         ]);
         els.paramsSliders.appendChild(row);
         continue;
@@ -1658,7 +1685,6 @@
         type: "range",
         class: "b3-slider",
         id: `param-${key}`,
-        "aria-describedby": descId,
         min: spec.min !== undefined ? spec.min : 0,
         max: spec.max !== undefined ? spec.max : 100,
         step: spec.step !== undefined ? spec.step : (ptype === "int" ? 1 : 0.05),
@@ -1674,16 +1700,12 @@
         syncParamsJson();
       });
 
-      const descNode = spec.description ? el("span", { class: "param-desc", id: descId, title: spec.description }) : null;
-      if (descNode) renderInlineText(descNode, spec.description);
-
       const row = el("div", { class: "param-row" }, [
         el("div", { class: "param-top" }, [
-          el("label", { class: "param-label", for: `param-${key}`, text: cleanLabel }),
+          el("label", { class: "param-label", for: `param-${key}`, text: cleanLabel, title: tip }),
           valBadge,
         ]),
         slider,
-        descNode,
       ]);
       els.paramsSliders.appendChild(row);
     }
@@ -1694,23 +1716,6 @@
   function renderActiveRun() {
     const nb = state.notebook;
     const run = state.runs.find((r) => r.id === state.selectedRunId) || state.runs[0] || null;
-    els.metricsStrip.textContent = "";
-
-    // Update quiet verified row & Trace metadata (tucking plumbing inside Trace)
-    if (nb && nb.status === "completed") {
-      const runtimePart = run && run.sandbox_total_ms != null ? ` · ${formatRuntimeMs(run.sandbox_total_ms)}` : "";
-      const repairCount = Number(nb.repair_attempts || 0);
-      const repairPart = repairCount > 0 ? ` · ${repairCount} auto-repair${repairCount > 1 ? "s" : ""}` : "";
-      if (nb.tests_passed) {
-        els.verifiedIcon.className = "verified-icon";
-        setHtmlIcon(els.verifiedIcon, ICON_SVG.checkCircle(14));
-        els.verifiedSummary.textContent = `Verified in Firecracker${runtimePart}${repairPart}`;
-      } else {
-        els.verifiedIcon.className = "verified-icon warn";
-        setHtmlIcon(els.verifiedIcon, ICON_SVG.alertTriangle(14));
-        els.verifiedSummary.textContent = `Completed with test failures${runtimePart}${repairPart}`;
-      }
-    }
 
     // Trace drawer plumbing summary (sandbox ID, model, auth, egress)
     const traceMetaParts = [];
@@ -1755,14 +1760,10 @@
       els.kpi2Sub.className = "kpi-sub";
       els.kpiRuntimeValue.textContent = "—";
       els.kpiRuntimeSub.textContent = "Isolated Firecracker";
-      els.extraMetricsWrap.hidden = true;
       els.nbBenchSummary.hidden = true;
-      els.recapRunBadge.textContent = "Pending";
-      els.recapConfig.textContent = "—";
-      els.recapHistory.textContent = "0 saved runs";
+      els.runStatusLine.textContent = "Ready for parameter sweep";
       els.activeRunCaption.textContent = "Waiting for baseline run";
       els.chartTimingPill.textContent = "";
-      els.sandboxTelemetry.textContent = "Ready to run parameter sweep";
       mountSanitizedSvg(els.chartFrame, "");
       els.runStdout.textContent = "(waiting for sandbox output)";
       els.runStderr.textContent = "(empty)";
@@ -1776,8 +1777,7 @@
       ? `Baseline run (#${runNum})`
       : `Run #${runNum} · ${run.code_override ? "Custom code sweep" : "Parameter sweep"}`;
 
-    // Sandbox runtime KPI cell & recap
-    let timingLine = "Firecracker microVM";
+    // Sandbox runtime KPI cell
     if (run.sandbox_total_ms != null) {
       els.kpiRuntimeValue.textContent = formatRuntimeMs(run.sandbox_total_ms);
       const subParts = [];
@@ -1785,7 +1785,6 @@
       if (run.sandbox_exec_ms != null) subParts.push(`${run.sandbox_exec_ms.toFixed(1)} ms exec`);
       els.kpiRuntimeSub.textContent = subParts.join(" · ") || "Firecracker microVM";
       els.chartTimingPill.textContent = `${formatRuntimeMs(run.sandbox_total_ms)} total`;
-      timingLine = `${formatRuntimeMs(run.sandbox_total_ms)}${subParts.length ? ` (${subParts.join(" · ")})` : ""}`;
     } else {
       els.kpiRuntimeValue.textContent = "—";
       els.kpiRuntimeSub.textContent = "Firecracker microVM";
@@ -1831,24 +1830,6 @@
       } else {
         els.kpi2Sub.textContent = `${benchModel.loraMemKb.toFixed(1)} KB vs ${benchModel.fullMemKb.toFixed(1)} KB`;
         els.kpi2Sub.className = "kpi-sub";
-      }
-
-      // Extra distinct measured metrics inside recap (skipping duplicate bogus speedup == param_reduction)
-      const extraPairs = rawEntries
-        .filter(([k, v]) => {
-          const low = k.toLowerCase();
-          if (low === "param_reduction" || low === "param_reduction_x" || low === "memory_saved_pct") return false;
-          if ((low === "speedup" || low === "forward_speedup") && Math.abs(v - benchModel.paramReductionX) < 1e-4) return false;
-          return true;
-        })
-        .slice(0, 2);
-      if (extraPairs.length) {
-        els.extraMetricsWrap.hidden = false;
-        els.metricsStrip.textContent = extraPairs
-          .map(([k, v]) => `${humanizeMetricKey(k)} ${formatMetricDisplay(k, v)}`)
-          .join(" · ");
-      } else {
-        els.extraMetricsWrap.hidden = true;
       }
     } else {
       // Non-LoRA paper: deduplicate any identical speedup == ratio metric, show informative sublabels
@@ -1902,23 +1883,16 @@
 
       setKpiSlot(els.kpi1Label, els.kpi1Value, els.kpi1Sub, deduped[0], "Primary metric");
       setKpiSlot(els.kpi2Label, els.kpi2Value, els.kpi2Sub, deduped[1], "Secondary metric");
-
-      if (deduped.length > 2) {
-        els.extraMetricsWrap.hidden = false;
-        els.metricsStrip.textContent = deduped
-          .slice(2, 4)
-          .map(([k, v]) => `${humanizeMetricKey(k)} ${formatMetricDisplay(k, v)}`)
-          .join(" · ");
-      } else {
-        els.extraMetricsWrap.hidden = true;
-      }
     }
 
-    // Populate balanced right-card Last benchmark run recap
-    els.recapRunBadge.textContent = isBase ? `Baseline #${runNum}` : `Run #${runNum}`;
-    els.recapConfig.textContent = paramSummary;
-    els.sandboxTelemetry.textContent = timingLine;
-    els.recapHistory.textContent = `${state.runs.length} saved run${state.runs.length === 1 ? "" : "s"} · click rows below`;
+    // Concise 1-line status under Re-run button
+    const statusParts = [
+      `Run #${runNum}`,
+      run.sandbox_total_ms != null ? formatRuntimeMs(run.sandbox_total_ms) : null,
+      `${state.runs.length} run${state.runs.length === 1 ? "" : "s"} saved`,
+    ].filter(Boolean);
+    els.runStatusLine.textContent = statusParts.join(" · ");
+    els.runStatusLine.title = paramSummary;
 
     // Render live above-the-fold SVG Benchmark Comparison Chart inside Left Card
     renderAboveFoldChart(nb, run, state.baselineRun, benchModel);
@@ -1998,6 +1972,13 @@
       tr.addEventListener("click", () => {
         state.selectedRunId = run.id;
         state.hasUserRerun = run.kind !== "baseline";
+        if (state.notebook) {
+          state.currentParams = {
+            ...(state.notebook.default_params || {}),
+            ...(run.params || {}),
+          };
+          renderParamControls();
+        }
         renderRunsTable();
         renderActiveRun();
       });
@@ -2005,18 +1986,39 @@
     });
   }
 
-  /* ===== Render Full Notebook & Enforce Single Primary CTA ===== */
-  function syncPrimaryCta() {
-    if (state.notebook) {
-      els.reproduceBtn.className = "b3-btn b3-btn-raised";
-    } else {
-      els.reproduceBtn.className = "b3-btn b3-btn-brand";
+  /* ===== Paper Metadata Formatter & Full Notebook Render ===== */
+  function extractLastName(fullName) {
+    const parts = String(fullName || "").trim().split(/\s+/).filter(Boolean);
+    return parts.length ? parts[parts.length - 1] : "";
+  }
+
+  function formatPaperMetaLine(nb) {
+    const parts = [];
+    if (nb.arxiv_id) parts.push(`arXiv:${nb.arxiv_id}`);
+
+    const authors = Array.isArray(nb.authors) ? nb.authors.filter(Boolean) : [];
+    let authorStr = "";
+    if (authors.length === 1) {
+      authorStr = extractLastName(authors[0]);
+    } else if (authors.length === 2) {
+      authorStr = `${extractLastName(authors[0])} & ${extractLastName(authors[1])}`;
+    } else if (authors.length >= 3) {
+      authorStr = `${extractLastName(authors[0])} et al.`;
     }
+    const yearMatch = String(nb.published || "").match(/\b(19|20)\d{2}\b/);
+    const yearStr = yearMatch ? yearMatch[0] : "";
+    if (authorStr && yearStr) parts.push(`${authorStr}, ${yearStr}`);
+    else if (authorStr) parts.push(authorStr);
+    else if (yearStr) parts.push(yearStr);
+
+    const primaryCat = nb.primary_category || (Array.isArray(nb.categories) && nb.categories[0]) || "";
+    if (primaryCat) parts.push(primaryCat);
+
+    return parts.join(" · ");
   }
 
   function renderNotebook() {
     const nb = state.notebook;
-    syncPrimaryCta();
     if (!nb) {
       els.welcomeView.hidden = false;
       els.notebookView.hidden = true;
@@ -2025,15 +2027,14 @@
     els.welcomeView.hidden = true;
     els.notebookView.hidden = false;
 
-    els.nbArxivId.textContent = nb.arxiv_id ? `arXiv:${nb.arxiv_id}` : "arXiv";
-    els.nbPublished.textContent = nb.published ? `Published ${nb.published}` : "";
     els.nbTitle.textContent = nb.title || nb.query;
-    els.nbAuthors.textContent = (nb.authors || []).slice(0, 8).join(", ") + ((nb.authors || []).length > 8 ? " et al." : "");
-
-    els.nbCategories.textContent = "";
-    for (const cat of (nb.categories || []).slice(0, 4)) {
-      els.nbCategories.appendChild(el("span", { class: "b3-pill", "data-tone": "quiet", text: cat }));
-    }
+    els.nbMetaLine.textContent = formatPaperMetaLine(nb);
+    const fullMetaTip = [
+      (nb.authors || []).join(", "),
+      nb.published ? `Published ${nb.published}` : "",
+      (nb.categories || []).join(", "),
+    ].filter(Boolean).join(" · ");
+    els.nbMetaLine.title = fullMetaTip;
 
     // Export & PDF Links (relative export links!)
     const pdfHref = nb.pdf_url || nb.abs_url;
@@ -2046,11 +2047,10 @@
     els.nbExportPy.href = `./api/notebooks/${encodeURIComponent(nb.id)}/export.py`;
     els.nbExportJson.href = `./api/notebooks/${encodeURIComponent(nb.id)}/export.json`;
 
-    // Structured Brief & Compact 3-Column Core Equations Grid (strict sentence case)
+    // Concise 2-Sentence Brief & Compact 3-Column Core Equations Grid (strict sentence case)
     renderProse(els.nbSummary, nb.summary_markdown || nb.abstract);
     const eqs = nb.equations || [];
     els.nbEquationsBlock.hidden = eqs.length === 0;
-    els.eqCount.textContent = `${eqs.length} equation${eqs.length === 1 ? "" : "s"}`;
     els.nbEquations.dataset.cols = String(Math.min(3, Math.max(1, eqs.length)));
     els.nbEquations.textContent = "";
     for (const eq of eqs) {
@@ -2244,8 +2244,11 @@
         state.baselineRun = d.baseline_run || state.runs.find((r) => r.kind === "baseline") || null;
         state.events = d.events || state.events;
         if (!state.selectedRunId && state.runs[0]) state.selectedRunId = state.runs[0].id;
-        if (!Object.keys(state.currentParams).length && state.notebook.default_params) {
-          state.currentParams = { ...state.notebook.default_params };
+        if (!Object.keys(state.currentParams).length && (state.notebook.default_params || (state.runs[0] && state.runs[0].params))) {
+          state.currentParams = {
+            ...(state.notebook.default_params || {}),
+            ...((state.runs[0] && state.runs[0].params) ? state.runs[0].params : {}),
+          };
         }
         renderNotebook();
         if (d.notebook.status === "completed" || d.notebook.status === "failed") {
@@ -2304,7 +2307,7 @@
       showAlert(err.code || "Search error", err.message);
     } finally {
       els.searchArxivBtn.disabled = false;
-      els.searchArxivLabel.textContent = "Search arXiv";
+      els.searchArxivLabel.textContent = "Search";
     }
   }
 
@@ -2314,11 +2317,11 @@
     clearAlert();
     els.searchTray.hidden = true;
     els.reproduceBtn.disabled = true;
+    setStatusIndicator("live", "Running");
     try {
-      const maxRepair = parseInt(els.repairAttempts.value || "2", 10);
       const data = await apiFetch("./api/notebooks", {
         method: "POST",
-        body: JSON.stringify({ arxiv_id_or_query: q, max_repair_attempts: maxRepair }),
+        body: JSON.stringify({ arxiv_id_or_query: q, max_repair_attempts: 2 }),
       });
       const nb = data.notebook;
       await refreshNotebookList();
@@ -2327,6 +2330,7 @@
       showAlert(err.code || "Create error", err.message);
     } finally {
       els.reproduceBtn.disabled = false;
+      restoreIdleStatus();
     }
   }
 
@@ -2348,7 +2352,8 @@
     const codeOverride = els.overrideCodeToggle.checked ? els.editorAlgorithm.value : null;
     state.rerunning = true;
     els.rerunBtn.disabled = true;
-    els.rerunBtnLabel.textContent = "Running in sandbox...";
+    els.rerunBtnLabel.textContent = "Running…";
+    setStatusIndicator("live", "Running");
 
     try {
       const res = await apiFetch(`./api/notebooks/${encodeURIComponent(state.notebook.id)}/rerun`, {
@@ -2362,7 +2367,12 @@
       state.runs.unshift(res.run);
       state.selectedRunId = res.run.id;
       state.hasUserRerun = true;
+      state.currentParams = {
+        ...(state.notebook.default_params || {}),
+        ...(res.run.params || paramsToSend),
+      };
       if (res.baseline_run) state.baselineRun = res.baseline_run;
+      renderParamControls();
       renderRunsTable();
       renderActiveRun();
       refreshNotebookList().catch(() => {});
@@ -2371,7 +2381,8 @@
     } finally {
       state.rerunning = false;
       els.rerunBtn.disabled = false;
-      els.rerunBtnLabel.textContent = "Re-run in sandbox";
+      els.rerunBtnLabel.textContent = "Re-run";
+      restoreIdleStatus();
     }
   }
 
@@ -2469,7 +2480,7 @@
     state.jsonParamsMode = !state.jsonParamsMode;
     els.paramsJsonWrap.hidden = !state.jsonParamsMode;
     els.paramsSliders.hidden = state.jsonParamsMode;
-    els.toggleJsonParams.textContent = state.jsonParamsMode ? "Sliders" : "Raw JSON";
+    els.toggleJsonParams.textContent = state.jsonParamsMode ? "Sliders" : "JSON";
     if (state.jsonParamsMode) syncParamsJson();
     else {
       try {
@@ -2490,8 +2501,22 @@
 
   els.rerunBtn.addEventListener("click", triggerRerun);
   els.nbDeleteBtn.addEventListener("click", () => {
+    if (els.nbExportMenu) els.nbExportMenu.open = false;
     if (state.notebook) deleteNotebookById(state.notebook.id);
   });
+
+  if (els.nbExportMenu) {
+    els.nbExportMenu.addEventListener("click", (ev) => {
+      if (ev.target.closest(".b3-menu-item")) {
+        els.nbExportMenu.open = false;
+      }
+    });
+    document.addEventListener("click", (ev) => {
+      if (els.nbExportMenu.open && !els.nbExportMenu.contains(ev.target)) {
+        els.nbExportMenu.open = false;
+      }
+    });
+  }
 
   els.downloadSvgBtn.addEventListener("click", () => {
     const run = state.runs.find((r) => r.id === state.selectedRunId) || state.runs[0];
@@ -2548,6 +2573,7 @@
       els.paperInput.select();
     } else if (ev.key === "Escape") {
       els.searchTray.hidden = true;
+      if (els.nbExportMenu) els.nbExportMenu.open = false;
       closeMobileSidebar();
     } else if ((ev.metaKey || ev.ctrlKey) && ev.key === "Enter" && state.notebook && !els.rerunBtn.disabled) {
       ev.preventDefault();
@@ -2566,11 +2592,9 @@
       state.notebooks = listData.notebooks || [];
 
       if (cfg.demo_mode) {
-        els.connDot.dataset.state = "demo";
-        els.authPill.textContent = "Demo preview";
+        setStatusIndicator("warning", "Demo");
       } else {
-        els.connDot.dataset.state = "live";
-        els.authPill.textContent = "Sandbox connected";
+        setStatusIndicator("live", "Ready");
       }
 
       renderQuickPicks();
@@ -2583,8 +2607,7 @@
         renderNotebook();
       }
     } catch (err) {
-      els.connDot.dataset.state = "offline";
-      els.authPill.textContent = "Offline";
+      setStatusIndicator("error", "Offline");
       showAlert(err.code || "Boot error", err.message);
     }
   }
