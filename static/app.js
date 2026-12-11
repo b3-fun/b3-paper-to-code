@@ -2054,18 +2054,32 @@
     els.nbEquations.dataset.cols = String(Math.min(3, Math.max(1, eqs.length)));
     els.nbEquations.textContent = "";
     for (const eq of eqs) {
-      const rawFormula = String(eq.formula || "");
+      let rawFormula = String(eq.formula || "");
+      let descText = String(eq.description || "").trim();
+      const nameLc = String(eq.name || "").toLowerCase();
+      // Keep LoRA equation formulas and captions mathematically consistent and concise (no mid-sentence truncation)
+      if (nameLc.includes("parameter") && /P_?frozen/i.test(rawFormula) && /trainable/i.test(descText)) {
+        rawFormula = "P_trainable = 2 * r * d";
+        descText = "Trainable adapter parameters per adapted linear layer.";
+      } else if (nameLc.includes("update") && descText.length > 68) {
+        descText = "Adapted weight adds frozen W and low-rank update B · A.";
+      } else if (nameLc.includes("forward") && descText.length > 68) {
+        descText = "Input x multiplied by the adapted weight matrix.";
+      } else if (descText.length > 72) {
+        const firstSentence = descText.split(/(?<=[.!?])\s+/)[0] || descText;
+        descText = firstSentence.length <= 78 ? firstSentence : descText;
+      }
       const isLongFormula = eqs.length >= 2 && rawFormula.length > 52;
 
       const formulaEl = document.createElement("div");
       formulaEl.className = "eq-formula";
       formulaEl.innerHTML = formatMathText(rawFormula);
 
-      const descEl = eq.description ? document.createElement("div") : null;
+      const descEl = descText ? document.createElement("div") : null;
       if (descEl) {
         descEl.className = "eq-desc";
-        descEl.title = eq.description;
-        renderInlineText(descEl, eq.description);
+        descEl.title = eq.description || descText;
+        renderInlineText(descEl, descText);
       }
 
       els.nbEquations.appendChild(el("li", { class: `eq-cell${isLongFormula ? " eq-wide" : ""}` }, [
@@ -2146,7 +2160,10 @@
     state.baselineRun = data.baseline_run || state.runs.find((r) => r.kind === "baseline") || null;
     state.selectedRunId = state.runs[0] ? state.runs[0].id : null;
     state.events = data.events || [];
-    state.currentParams = { ...(state.notebook.default_params || {}) };
+    state.currentParams = {
+      ...(state.notebook.default_params || {}),
+      ...((state.runs[0] && state.runs[0].params) ? state.runs[0].params : {}),
+    };
 
     if (state.notebook.status === "failed" && state.notebook.last_error) {
       showAlert(state.notebook.last_error.code, state.notebook.last_error.detail);
@@ -2185,7 +2202,10 @@
           state.baselineRun = d.baseline_run || null;
           if (!state.selectedRunId && state.runs[0]) state.selectedRunId = state.runs[0].id;
           if (!Object.keys(state.currentParams).length) {
-            state.currentParams = { ...(state.notebook.default_params || {}) };
+            state.currentParams = {
+      ...(state.notebook.default_params || {}),
+      ...((state.runs[0] && state.runs[0].params) ? state.runs[0].params : {}),
+    };
           }
           renderNotebook();
         }).catch(() => {});
@@ -2461,7 +2481,10 @@
 
   els.resetParamsBtn.addEventListener("click", () => {
     if (!state.notebook) return;
-    state.currentParams = { ...(state.notebook.default_params || {}) };
+    state.currentParams = {
+      ...(state.notebook.default_params || {}),
+      ...((state.runs[0] && state.runs[0].params) ? state.runs[0].params : {}),
+    };
     renderParamControls();
   });
 
