@@ -24,7 +24,7 @@ CLASSIC_PAPERS: list[dict[str, str]] = [
     {
         "arxiv_id": "2106.09685",
         "short_title": "LoRA: Low-Rank Adaptation",
-        "tag": "Fine-Tuning",
+        "tag": "Fine-tuning",
         "year": "2021",
     },
     {

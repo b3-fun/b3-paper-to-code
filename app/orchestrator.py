@@ -26,24 +26,25 @@ _SYNTHESIS_SYSTEM = """You are a principal ML systems researcher translating an 
 
 Return STRICT JSON only (no markdown outside the JSON object) with these exact keys:
 {
-  "summary_markdown": "Concise markdown summary covering Core Contribution, Algorithmic Mechanism, and Benchmark Setup.",
+  "summary_markdown": "Concise 3-section markdown using ### Core contribution, ### Algorithmic mechanism, and ### Benchmark setup (1-2 short sentences each; use clean Unicode math such as ΔW = B · A, r ≪ d, √(d_k), not raw ASCII * or <<).",
   "equations": [
-    {"name": "Equation title", "formula": "Readable math formula", "description": "One-sentence explanation"}
+    {"name": "Sentence-case equation title", "formula": "Readable math formula", "description": "One concise sentence"}
   ],
   "param_schema": [
-    {"name": "param_key", "label": "Human Label", "type": "int|float|bool", "min": 1, "max": 64, "step": 1, "default": 16, "description": "What this knob controls"}
+    {"name": "param_key", "label": "Sentence-case label (e.g. Hidden dimension (d))", "type": "int|float|bool", "min": 1, "max": 64, "step": 1, "default": 16, "description": "Short single-line description"}
   ],
   "default_params": {"param_key": 16},
   "algorithm_py": "Self-contained Python module implementing the paper's core algorithm using Python standard library (math, random, statistics, collections). Avoid third-party imports unless strictly guarded with stdlib fallback.",
   "test_algorithm_py": "Python unittest module importing from algorithm and checking mathematical invariants, shapes, edge cases, and quantitative properties.",
-  "benchmark_py": "Runnable Python script accepting JSON hyperparameters via --params '{...}' OR PARAMS_JSON env var, running a fast (<2s) empirical sweep calling algorithm.py, printing human rows, and printing one final line starting with B3_BENCHMARK_JSON: followed by valid JSON: {\"chart_title\": \"...\", \"x_label\": \"...\", \"y_label\": \"...\", \"metrics\": {\"metric_a\": 1.23}, \"series\": [{\"label\": \"Method\", \"points\": [{\"x\": 1, \"y\": 1.23}]}]}."
+  "benchmark_py": "Runnable Python script accepting JSON hyperparameters via --params '{...}' OR PARAMS_JSON env var, running a fast (<2s) empirical sweep calling algorithm.py, printing human rows, and printing one final line starting with B3_BENCHMARK_JSON: followed by valid JSON: {\"chart_title\": \"...\", \"x_label\": \"...\", \"y_label\": \"...\", \"metrics\": {\"metric_a\": 1.23}, \"comparison\": [{\"label\": \"Trainable params\", \"baseline\": 4096, \"method\": 1024, \"unit\": \"params\", \"lower_is_better\": true}], \"series\": [{\"label\": \"Method\", \"points\": [{\"x\": 1, \"y\": 1.23}]}]}."
 }
 
 Requirements:
 - Keep computation lightweight so unit tests + benchmark finish in under 3 seconds on 1 vCPU.
 - Zero network calls, zero file downloads, zero external datasets.
-- Ensure every metric in metrics is a finite int or float.
-- Provide 3 to 5 interactive hyperparameters in param_schema that meaningfully affect benchmark output.
+- Ensure every metric in metrics is a finite int or float and scientifically distinct: NEVER duplicate parameter reduction ratio into forward speedup. Measure timing/latency with time.perf_counter() separately from parameter counts and memory footprint.
+- Use sentence case for all headings, equation names, and parameter labels.
+- Provide 3 to 4 interactive hyperparameters in param_schema that meaningfully affect benchmark output.
 """
 
 _REPAIR_SYSTEM = """You are debugging a Python paper implementation inside an isolated sandbox with no internet access.
@@ -983,6 +984,9 @@ class PaperLabOrchestrator:
                             "chart_title": outcome.benchmark_data.get("chart_title", ""),
                             "x_label": outcome.benchmark_data.get("x_label", ""),
                             "y_label": outcome.benchmark_data.get("y_label", ""),
+                            "comparison": outcome.benchmark_data.get("comparison", []),
+                            "baseline_label": outcome.benchmark_data.get("baseline_label", ""),
+                            "method_label": outcome.benchmark_data.get("method_label", ""),
                         },
                         diff={},
                         svg_chart=svg_chart,
@@ -1164,6 +1168,9 @@ class PaperLabOrchestrator:
                 "chart_title": outcome.benchmark_data.get("chart_title", ""),
                 "x_label": outcome.benchmark_data.get("x_label", ""),
                 "y_label": outcome.benchmark_data.get("y_label", ""),
+                "comparison": outcome.benchmark_data.get("comparison", []),
+                "baseline_label": outcome.benchmark_data.get("baseline_label", ""),
+                "method_label": outcome.benchmark_data.get("method_label", ""),
             },
             diff=diff,
             svg_chart=svg_chart,

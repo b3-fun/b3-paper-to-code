@@ -3,6 +3,8 @@
 
 :root {
   --chart-1: #306aff;
+  --chart-zinc: #52525b;
+  --chart-bar-track: rgb(63 63 70 / 0.08);
   --chart-2: #00a854;
   --chart-3: #d98200;
   --chart-4: #7c3aed;
@@ -18,6 +20,8 @@
 
 :root[data-theme="dark"] {
   --chart-1: #5693ff;
+  --chart-zinc: #a1a1aa;
+  --chart-bar-track: rgb(255 255 255 / 0.07);
   --chart-2: #4ade80;
   --chart-3: #fcd34d;
   --chart-4: #a78bfa;
@@ -51,7 +55,7 @@ body {
 /* ── App Shell (Seamless Canvas + Sidebar) ────────────────────────────────── */
 .app-shell {
   display: grid;
-  grid-template-columns: 268px minmax(0, 1fr);
+  grid-template-columns: 246px minmax(0, 1fr);
   height: 100dvh;
   overflow: hidden;
   background: var(--app-tbg);
@@ -268,7 +272,7 @@ body {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 14px 28px 8px;
+  padding: 10px 22px 4px;
   background: var(--app-tbg);
   flex: none;
 }
@@ -455,7 +459,7 @@ body {
 .workspace-scroll {
   flex: 1;
   overflow-y: auto;
-  padding: 12px 28px 44px;
+  padding: 6px 22px 36px;
 }
 
 /* ── Welcome View ─────────────────────────────────────────────────────────── */
@@ -550,37 +554,36 @@ body {
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 10px;
 }
 
 /* AppPageHeader */
 .nb-page-header {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 4px 2px 2px;
+  gap: 6px;
+  padding: 2px 2px 0;
 }
 
 .nb-header-top {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
-  gap: 16px;
+  align-items: center;
+  gap: 12px;
   flex-wrap: wrap;
 }
 
-.nb-header-main {
-  flex: 1;
-  min-width: 260px;
+.nb-title-block {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 2px;
+  min-width: 0;
 }
 
 .nb-meta-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   flex-wrap: wrap;
 }
 
@@ -597,11 +600,16 @@ body {
 
 .nb-title {
   margin: 0;
+  font-size: 23px;
+  line-height: 1.18;
 }
 
 .nb-authors {
-  font-size: 13px;
+  font-size: 12.5px;
   color: var(--app-stext);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .nb-header-actions {
@@ -629,8 +637,8 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 8px 12px;
-  border-radius: 10px;
+  padding: 5px 12px;
+  border-radius: 9px;
   background: var(--ov-card);
   box-shadow: var(--ov-panel-ring);
 }
@@ -759,10 +767,19 @@ body {
 }
 
 /* ── Promoted 4-Column Unified Benchmark KPI Strip ────────────────────────── */
+.b3-strip.kpi-strip > * {
+  padding: 9px 15px;
+}
+
+.b3-strip.kpi-strip .b3-kpi {
+  font-size: 24px;
+  line-height: 28px;
+}
+
 .kpi-cell {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
 }
 
 .kpi-sub {
@@ -783,106 +800,252 @@ body {
 .b3-kpi.tone-error { color: var(--hp4-danger); }
 .b3-kpi.tone-warn { color: var(--hp4-warm-text); }
 
-/* ── Two-Column Split Grid ────────────────────────────────────────────────── */
+/* ── Two-Column Split Grid (Equal-Height Balanced Cards) ──────────────────── */
 .split-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
-  gap: 16px;
-  align-items: start;
+  grid-template-columns: minmax(0, 1.24fr) minmax(0, 0.76fr);
+  gap: 12px;
+  align-items: stretch;
+}
+
+.split-grid > .b3-card[data-kind="box"] {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.split-grid .b3-panel-head {
+  padding: 7px 12px;
+  min-height: 48px;
+}
+
+.split-grid .b3-heading {
+  font-size: 14.5px;
+  white-space: nowrap;
+}
+
+.split-grid .b3-card-body {
+  padding: 9px 12px 10px;
 }
 
 .panel-head-controls {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+  flex-shrink: 0;
 }
 
 .brief-panels {
   display: grid;
+  height: 100%;
 }
 
 .brief-panels > [role="tabpanel"] {
   grid-area: 1 / 1;
+  min-width: 0;
 }
 
 .panel-inner-stack {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 8px;
+  height: 100%;
 }
 
 .section-sub-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 6px;
+  margin-bottom: 4px;
 }
 
-/* Paper Brief Prose */
-.prose h3 {
-  margin: 0 0 5px;
-  font-size: 13.5px;
-  font-weight: 700;
-  color: var(--app-ptext);
+/* Structured Concise Paper Brief (Replaces 9-Line Prose Wall) */
+.brief-structured {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
 }
 
-.prose h3:not(:first-child) {
-  margin-top: 12px;
-}
-
-.prose p {
-  margin: 0 0 8px;
-  color: var(--app-stext);
-  font-size: 13.5px;
-  line-height: 1.55;
-}
-
-.prose p:last-child {
-  margin-bottom: 0;
-}
-
-.prose strong {
-  color: var(--app-ptext);
-  font-weight: 600;
-}
-
-.prose code {
-  background: var(--ov-panel);
-  box-shadow: inset 0 0 0 1px var(--app-sborder);
-  padding: 1px 5px;
-  border-radius: 4px;
-  font-size: 12px;
-  color: var(--app-ptext);
-}
-
-/* Typographic Math Equations — Clean Hairline Rows inside --ov-inset (NO left stripes!) */
-.eq-inset,
-.wiki-inset {
-  background: var(--ov-inset);
-  border-radius: 8px;
-  box-shadow: var(--ov-panel-ring);
-  padding: 2px 12px;
-}
-
-.eq-row {
-  padding: 10px 0;
+.brief-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
 
+.brief-item {
+  position: relative;
+  padding-left: 11px;
+  font-size: 11.8px;
+  line-height: 1.36;
+  color: var(--app-stext);
+  text-wrap: pretty;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  line-clamp: 3;
+  overflow: clip;
+}
+
+.brief-item::before {
+  content: "";
+  position: absolute;
+  left: 1px;
+  top: 6px;
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--app-gray-400);
+}
+
+.brief-item-label {
+  color: var(--app-ptext);
+  font-weight: 600;
+  margin-right: 4px;
+}
+
+.brief-structured p {
+  margin: 0;
+  color: var(--app-stext);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.brief-structured strong {
+  color: var(--app-ptext);
+  font-weight: 600;
+}
+
+.brief-structured code {
+  background: var(--ov-panel);
+  box-shadow: inset 0 0 0 1px var(--app-sborder);
+  padding: 0 4px;
+  border-radius: 4px;
+  font-size: 11.5px;
+  color: var(--app-ptext);
+}
+
+/* Above-the-Fold SVG Benchmark Comparison Card */
+.bench-summary-card {
+  margin: 0;
+  background: var(--ov-inset);
+  border-radius: 8px;
+  box-shadow: var(--ov-panel-ring);
+  padding: 7px 11px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.bench-summary-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.bench-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--app-stext);
+}
+
+.bench-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.bench-swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.bench-swatch.baseline {
+  background: var(--chart-zinc);
+}
+
+.bench-swatch.method {
+  background: var(--chart-1);
+}
+
+.bench-svg-host {
+  width: 100%;
+  min-width: 0;
+}
+
+.bench-svg-host svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* Compact Hairline Mini-Grid for Core Equations (Fits Cleanly at 1280x800) */
+.equations-block {
+  margin-top: auto;
+}
+
+.eq-grid-wrap {
+  background: var(--ov-inset);
+  border-radius: 8px;
+  box-shadow: var(--ov-panel-ring);
+  overflow: hidden;
+}
+
+.eq-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--app-sborder);
+}
+
+.eq-grid[data-cols="1"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.eq-grid[data-cols="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.eq-cell {
+  background: var(--ov-inset);
+  padding: 7px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.eq-cell.eq-wide {
+  grid-column: 1 / -1;
+}
+
 .eq-name {
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
   color: var(--app-stext);
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .eq-formula {
   font-family: "Manrope App", "STIX Two Math", "Cambria Math", Georgia, serif;
-  font-size: 14.5px;
-  font-weight: 500;
-  letter-spacing: -0.005em;
-  line-height: 1.5;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
   color: var(--app-ptext);
   overflow-x: auto;
   word-break: break-word;
@@ -892,18 +1055,18 @@ body {
 .eq-formula sup,
 .math-inline sub,
 .math-inline sup {
-  font-size: 0.74em;
+  font-size: 0.72em;
   line-height: 0;
   position: relative;
   vertical-align: baseline;
 }
 .eq-formula sup,
 .math-inline sup {
-  top: -0.45em;
+  top: -0.42em;
 }
 .eq-formula sub,
 .math-inline sub {
-  bottom: -0.22em;
+  bottom: -0.2em;
 }
 
 .math-inline {
@@ -912,9 +1075,21 @@ body {
 }
 
 .eq-desc {
-  font-size: 12px;
+  font-size: 11px;
   color: var(--app-stext);
-  line-height: 1.45;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  line-clamp: 2;
+  overflow: clip;
+}
+
+.wiki-inset {
+  background: var(--ov-inset);
+  border-radius: 8px;
+  box-shadow: var(--ov-panel-ring);
+  padding: 2px 12px;
 }
 
 /* Wikipedia Concept References */
@@ -962,19 +1137,20 @@ body {
 .studio-body {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 8px;
+  height: 100%;
 }
 
 .params-controls {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 7px;
 }
 
 .param-row {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
 }
 
 .param-top {
@@ -985,20 +1161,26 @@ body {
 }
 
 .param-label {
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
   color: var(--app-ptext);
 }
 
 .param-desc {
-  font-size: 12px;
+  font-size: 11px;
+  line-height: 1.3;
   color: var(--app-stext);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  line-clamp: 2;
+  overflow: clip;
 }
 
 /* Custom Range Slider: Zinc Track + --hp4-accent Active Fill + Raised White Thumb */
 .b3-slider {
-  --slider-track-size: 5px;
-  --slider-thumb-size: 16px;
+  --slider-track-size: 4px;
+  --slider-thumb-size: 15px;
   --slider-track-radius: 999px;
   --slider-thumb-radius: 50%;
   --slider-track-color: var(--app-gray-200);
@@ -1015,7 +1197,7 @@ body {
   appearance: none;
   -webkit-appearance: none;
   inline-size: 100%;
-  block-size: 24px;
+  block-size: 18px;
   margin: 0;
   padding: 0;
   border: 0;
@@ -1133,57 +1315,57 @@ body {
 
 .btn-rerun {
   width: 100%;
-  min-height: 38px;
+  min-height: 34px;
 }
 
-.sandbox-telemetry {
-  font-size: 12px;
-  color: var(--app-stext);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-/* Extra Metrics List */
-.extra-metrics-wrap {
+/* Balanced Bottom Run Recap Inset inside Hyperparameter Studio */
+.run-recap-inset {
+  margin-top: auto;
+  background: var(--ov-inset);
+  border-radius: 8px;
+  box-shadow: var(--ov-panel-ring);
+  padding: 7px 10px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding-top: 10px;
-  border-top: 1px solid var(--app-sborder);
+  gap: 4px;
 }
 
-.extra-metric-row {
+.recap-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 7px 0;
-  font-size: 12.5px;
-}
-
-.extra-metric-name {
-  color: var(--app-stext);
-}
-
-.extra-metric-right {
-  display: inline-flex;
-  align-items: center;
   gap: 8px;
 }
 
-.extra-metric-val {
-  font-weight: 600;
-  color: var(--app-ptext);
+.recap-grid {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
 }
 
-.extra-metric-delta {
-  font-size: 11.5px;
-  color: var(--app-stext);
+.recap-item {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
+  font-size: 11px;
+  line-height: 1.35;
 }
-.extra-metric-delta.up { color: var(--hp4-live-text); }
-.extra-metric-delta.down { color: var(--hp4-warm-text); }
+
+.recap-item dt {
+  color: var(--app-stext);
+  font-weight: 500;
+}
+
+.recap-item dd {
+  margin: 0;
+  color: var(--app-ptext);
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 
 /* ── Benchmark Chart & Run History Table ──────────────────────────────────── */
 .chart-frame {
@@ -1441,6 +1623,9 @@ body {
   }
   .stepper {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .eq-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
   .b3-strip.welcome-steps {
     grid-auto-flow: row;

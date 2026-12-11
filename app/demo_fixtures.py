@@ -57,31 +57,32 @@ DEMO_PAPERS: dict[str, dict[str, Any]] = {
             },
         ],
         "summary_markdown": (
-            "### Core Contribution\n"
-            "Vaswani et al. replace recurrence with **Scaled Dot-Product Multi-Head Attention**, "
-            "computing token interactions in parallel across `h` subspaces of dimension `d_k = d_model / h`.\n\n"
-            "### Why Scaling Matters\n"
-            "For unit-variance query/key coordinates, `q · k` has variance `d_k`. Without dividing by "
-            "`sqrt(d_k)`, large logits push softmax into low-gradient saturation regimes where attention "
-            "entropy collapses toward a one-hot argmax. The interactive benchmark below sweeps sequence "
-            "length and compares scaled vs. unscaled attention entropy and throughput."
+            "### Core contribution\n"
+            "Vaswani et al. replace recurrence with **scaled dot-product multi-head attention**, "
+            "computing token interactions in parallel across h subspaces of width d_k = d_model / h.\n\n"
+            "### Algorithmic mechanism\n"
+            "Dividing dot-product logits q · k by √(d_k) keeps variance O(1), preventing softmax "
+            "saturation and vanishing gradients as head dimension grows.\n\n"
+            "### Benchmark setup\n"
+            "Sweeps sequence length in pure Python to measure attention entropy and forward latency "
+            "for scaled (1 / √(d_k)) vs unscaled dot-product attention."
         ),
         "equations": [
             {
-                "name": "Scaled Dot-Product Attention",
+                "name": "Scaled dot-product attention",
                 "formula": "Attention(Q, K, V) = softmax((Q K^T) / (tau * sqrt(d_k)) + M) V",
-                "description": "Divides dot products by sqrt(d_k) (and optional temperature tau) before causal mask M and softmax.",
+                "description": "Divides dot products by sqrt(d_k) and temperature tau before causal mask M.",
             },
             {
-                "name": "Multi-Head Projection",
+                "name": "Multi-head projection",
                 "formula": "MultiHead(Q, K, V) = Concat(head_1, ..., head_h) W^O",
-                "description": "Splits d_model into h parallel heads of width d_k = d_model / h to attend across subspaces.",
+                "description": "Projects d_model into h parallel subspaces of dimension d_k = d_model / h.",
             },
         ],
         "param_schema": [
             {
                 "name": "d_model",
-                "label": "Model Dimension (d_model)",
+                "label": "Model dimension (d_model)",
                 "type": "int",
                 "min": 8,
                 "max": 128,
@@ -91,7 +92,7 @@ DEMO_PAPERS: dict[str, dict[str, Any]] = {
             },
             {
                 "name": "num_heads",
-                "label": "Attention Heads (h)",
+                "label": "Attention heads (h)",
                 "type": "int",
                 "min": 1,
                 "max": 8,
@@ -101,7 +102,7 @@ DEMO_PAPERS: dict[str, dict[str, Any]] = {
             },
             {
                 "name": "seq_len",
-                "label": "Max Sequence Length",
+                "label": "Max sequence length",
                 "type": "int",
                 "min": 8,
                 "max": 48,
@@ -111,17 +112,17 @@ DEMO_PAPERS: dict[str, dict[str, Any]] = {
             },
             {
                 "name": "temperature",
-                "label": "Softmax Temperature",
+                "label": "Softmax temperature",
                 "type": "float",
                 "min": 0.25,
                 "max": 3.0,
                 "step": 0.25,
                 "default": 1.0,
-                "description": "Multiplier on logit scale; lower sharpens attention, higher flattens entropy.",
+                "description": "Logit scale multiplier; lower sharpens attention, higher flattens entropy.",
             },
             {
                 "name": "causal",
-                "label": "Causal Mask",
+                "label": "Causal mask",
                 "type": "bool",
                 "default": True,
                 "description": "Mask future tokens (j > i) as in autoregressive decoder attention.",
@@ -399,80 +400,73 @@ if __name__ == "__main__":
             }
         ],
         "summary_markdown": (
-            "### Core Contribution\n"
-            "Hu et al. freeze pretrained weights `W_0` and parameterize task adaptation as a rank-`r` "
-            "decomposition `Delta W = (alpha / r) B A`, initialized with `A ~ N(0, sigma^2)` and `B = 0` "
-            "so the adapted layer starts identically to `W_0` and merges with zero inference overhead.\n\n"
-            "### Empirical Focus\n"
-            "This runnable implementation trains a frozen linear layer with a LoRA adapter via SGD on a "
-            "low-intrinsic-rank target shift and sweeps gradient steps to track MSE convergence and "
-            "parameter compression ratio."
+            "### Core contribution\n"
+            "LoRA freezes pre-trained weights W_0 and injects trainable low-rank matrices A and B "
+            "into linear layers, cutting trainable parameters without hurting adaptation quality.\n\n"
+            "### Algorithmic mechanism\n"
+            "Weight updates factorize as ΔW = (α / r) · B · A with rank r ≪ d, initialized with "
+            "B = 0 so forward passes compute x · (W_0 + ΔW) and merge cleanly at inference.\n\n"
+            "### Benchmark setup\n"
+            "Trains a linear layer under LoRA vs full fine-tuning via SGD to measure trainable "
+            "parameter reduction, adapter memory footprint, forward latency, and MSE convergence."
         ),
         "equations": [
             {
-                "name": "LoRA Forward Pass",
-                "formula": "h = W_0 x + (alpha / r) B A x",
-                "description": "Adds scaled low-rank adapter update to frozen pretrained projection W_0.",
+                "name": "LoRA update rule",
+                "formula": "W' = W_0 + (alpha / r) * B * A",
+                "description": "Adds scaled low-rank decomposition B * A to frozen pre-trained weights W_0.",
             },
             {
-                "name": "Parameter Reduction",
-                "formula": "Compression = (r * (d_in + d_out)) / (d_in * d_out)",
-                "description": "Trainable parameter fraction compared to full fine-tuning of W_0.",
+                "name": "Forward pass",
+                "formula": "h = x * W_0 + (alpha / r) * x * B * A",
+                "description": "Evaluates the frozen projection plus the bottleneck rank-r adapter branch.",
+            },
+            {
+                "name": "Parameter count",
+                "formula": "P_LoRA = 2 * r * d  (r << d)",
+                "description": "Trainable parameters shrink from d^2 in full fine-tuning to 2 * r * d.",
             },
         ],
         "param_schema": [
             {
+                "name": "dim",
+                "label": "Hidden dimension (d)",
+                "type": "int",
+                "min": 16,
+                "max": 64,
+                "step": 8,
+                "default": 32,
+                "description": "Square linear weight matrix dimension (d_in = d_out = d).",
+            },
+            {
                 "name": "rank",
-                "label": "Adapter Rank (r)",
+                "label": "LoRA rank (r)",
                 "type": "int",
                 "min": 1,
                 "max": 16,
                 "step": 1,
                 "default": 4,
-                "description": "Inner bottleneck rank r for factors B (d_out x r) and A (r x d_in).",
-            },
-            {
-                "name": "alpha",
-                "label": "Scaling Alpha",
-                "type": "float",
-                "min": 1.0,
-                "max": 32.0,
-                "step": 1.0,
-                "default": 8.0,
-                "description": "LoRA scaling numerator (effective scale = alpha / r).",
-            },
-            {
-                "name": "dim",
-                "label": "Layer Width (d)",
-                "type": "int",
-                "min": 12,
-                "max": 48,
-                "step": 4,
-                "default": 24,
-                "description": "Square weight matrix dimension d_in = d_out = d.",
-            },
-            {
-                "name": "lr",
-                "label": "Learning Rate",
-                "type": "float",
-                "min": 0.005,
-                "max": 0.2,
-                "step": 0.005,
-                "default": 0.04,
-                "description": "SGD step size for LoRA factor updates.",
+                "description": "Inner bottleneck rank r for low-rank factors A (r x d) and B (d x r).",
             },
             {
                 "name": "steps",
-                "label": "Optimization Steps",
+                "label": "Optimization steps",
                 "type": "int",
                 "min": 20,
-                "max": 120,
+                "max": 100,
                 "step": 10,
-                "default": 60,
-                "description": "Number of gradient descent iterations.",
+                "default": 50,
+                "description": "Number of SGD iterations measured on the low-rank target shift.",
+            },
+            {
+                "name": "enable_lora",
+                "label": "Enable LoRA",
+                "type": "bool",
+                "default": True,
+                "description": "Toggle low-rank adapter updates vs full dense fine-tuning.",
             },
         ],
-        "default_params": {"rank": 4, "alpha": 8.0, "dim": 24, "lr": 0.04, "steps": 60},
+        "default_params": {"dim": 32, "rank": 4, "alpha": 8.0, "lr": 0.04, "steps": 50, "enable_lora": True},
         "algorithm_py": '''"""Pure-Python LoRA Linear Layer with SGD training and weight merging (Hu et al., 2021)."""
 from __future__ import annotations
 
@@ -625,42 +619,120 @@ def main() -> None:
     p = load_params()
     rank = max(1, int(p.get("rank", 4)))
     alpha = float(p.get("alpha", 8.0))
-    dim = max(8, int(p.get("dim", 24)))
+    dim = max(8, int(p.get("dim", 32)))
     lr = float(p.get("lr", 0.04))
-    steps = max(10, int(p.get("steps", 60)))
+    steps = max(10, int(p.get("steps", 50)))
+    enable_lora = bool(p.get("enable_lora", True))
 
     layer = LoRALinear(dim, dim, rank=rank, alpha=alpha, seed=42)
-    xs, ys = make_low_rank_task(layer, true_rank=4, n_samples=24, seed=123)
+    xs, ys = make_low_rank_task(layer, true_rank=min(4, dim), n_samples=16, seed=123)
 
+    # Measure full dense baseline SGD update latency (updating full d x d weights)
+    full_w = [list(row) for row in layer.w0]
+    t_full0 = time.perf_counter()
+    full_curve = []
+    stride = max(1, steps // 8)
+    for step in range(1, steps + 1):
+        grad_w = [[0.0] * dim for _ in range(dim)]
+        n = len(xs)
+        loss_f = 0.0
+        for x, y in zip(xs, ys):
+            pred = [sum(wij * xj for wij, xj in zip(row, x)) for row in full_w]
+            err = [pr - tg for pr, tg in zip(pred, y)]
+            loss_f += sum(e * e for e in err) / dim
+            coeff = 2.0 / (n * dim)
+            for i in range(dim):
+                ei = coeff * err[i]
+                gw = grad_w[i]
+                for j in range(dim):
+                    gw[j] += ei * x[j]
+        for i in range(dim):
+            fw = full_w[i]
+            gw = grad_w[i]
+            for j in range(dim):
+                fw[j] -= lr * gw[j]
+        if step == 1 or step % stride == 0 or step == steps:
+            full_curve.append({"x": step, "y": round(loss_f / n, 5)})
+    full_ms = (time.perf_counter() - t_full0) * 1000.0
+
+    # Measure LoRA adapter training (or full baseline when disabled)
     t0 = time.perf_counter()
     curve = []
     initial_loss = 0.0
     final_loss = 0.0
-    stride = max(1, steps // 10)
-    for step in range(1, steps + 1):
-        loss = layer.sgd_step(xs, ys, lr=lr)
-        if step == 1:
-            initial_loss = loss
-        final_loss = loss
-        if step == 1 or step % stride == 0 or step == steps:
-            curve.append({"x": step, "y": round(loss, 5)})
-            print(f"step={step:>3d} | mse={loss:.5f}")
-    train_ms = (time.perf_counter() - t0) * 1000.0
+    if enable_lora:
+        for step in range(1, steps + 1):
+            loss = layer.sgd_step(xs, ys, lr=lr)
+            if step == 1:
+                initial_loss = loss
+            final_loss = loss
+            if step == 1 or step % stride == 0 or step == steps:
+                curve.append({"x": step, "y": round(loss, 5)})
+                print(f"step={step:>3d} | lora_mse={loss:.5f}")
+        active_ms = (time.perf_counter() - t0) * 1000.0
+    else:
+        curve = full_curve
+        initial_loss = full_curve[0]["y"]
+        final_loss = full_curve[-1]["y"]
+        active_ms = full_ms
 
-    param_pct = (layer.trainable_params() / layer.total_base_params()) * 100.0
+    full_params = layer.total_base_params()
+    active_params = layer.trainable_params() if enable_lora else full_params
+    param_reduction_x = round(full_params / max(1, active_params), 2)
+    # 6 bytes/param (FP16 trainable weights + FP32 optimizer/gradient state)
+    full_mem_kb = round((full_params * 6.0) / 1024.0, 2)
+    active_mem_kb = round((active_params * 6.0) / 1024.0, 2)
+    mem_saved_pct = round((1.0 - (active_mem_kb / max(1e-9, full_mem_kb))) * 100.0, 1)
+    step_speedup_x = round(full_ms / max(0.05, active_ms), 2)
+
     metrics = {
+        "param_reduction_x": param_reduction_x,
+        "memory_saved_pct": mem_saved_pct,
+        "step_speedup_x": step_speedup_x,
+        "loss_reduction_pct": round(((initial_loss - final_loss) / max(1e-9, initial_loss)) * 100.0, 1),
         "final_mse": round(final_loss, 5),
-        "loss_reduction_pct": round(((initial_loss - final_loss) / max(1e-9, initial_loss)) * 100.0, 2),
-        "trainable_param_pct": round(param_pct, 2),
-        "trainable_params": layer.trainable_params(),
-        "train_ms": round(train_ms, 2),
+        "trainable_params": active_params,
+        "full_params": full_params,
+        "lora_memory_kb": active_mem_kb,
+        "full_memory_kb": full_mem_kb,
+        "lora_forward_ms": round(active_ms, 2),
+        "full_forward_ms": round(full_ms, 2),
     }
+    method_label = f"LoRA (r={layer.rank})" if enable_lora else "Full fine-tuning"
     payload = {
-        "chart_title": f"LoRA Convergence Curve (r={rank}, alpha={alpha}, d={dim})",
+        "chart_title": f"LoRA vs Full Fine-tuning Convergence (d={dim}, r={layer.rank})",
         "x_label": "SGD Step",
         "y_label": "Adaptation MSE",
+        "baseline_label": "Baseline (Full)",
+        "method_label": method_label,
         "metrics": metrics,
-        "series": [{"label": f"LoRA rank={rank}", "points": curve}],
+        "comparison": [
+            {
+                "label": "Trainable params",
+                "baseline": full_params,
+                "method": active_params,
+                "unit": "params",
+                "lower_is_better": True,
+            },
+            {
+                "label": "Peak memory",
+                "baseline": full_mem_kb,
+                "method": active_mem_kb,
+                "unit": "KB",
+                "lower_is_better": True,
+            },
+            {
+                "label": "Forward latency",
+                "baseline": round(full_ms, 2),
+                "method": round(active_ms, 2),
+                "unit": "ms",
+                "lower_is_better": True,
+            },
+        ],
+        "series": [
+            {"label": method_label, "points": curve},
+            {"label": "Baseline (Full)", "points": full_curve},
+        ],
     }
     print("B3_BENCHMARK_JSON:" + json.dumps(payload))
 
@@ -701,37 +773,37 @@ if __name__ == "__main__":
             }
         ],
         "summary_markdown": (
-            "### Core Contribution\n"
-            "Leviathan et al. draft `gamma` tokens cheaply from an approximation model `q(x)` and verify "
-            "all `gamma` positions in a single parallel forward pass of the target model `p(x)`. "
-            "Exact rejection sampling plus residual resampling guarantees the emitted token distribution "
-            "matches `p(x)` **identically**.\n\n"
-            "### Empirical Focus\n"
-            "This studio implementation verifies lossless distribution equivalence via total variation "
-            "distance and sweeps lookahead `gamma` to measure expected tokens per target forward pass "
-            "and net wall-clock speedup given draft-to-target latency ratio `c`."
+            "### Core contribution\n"
+            "Leviathan et al. draft γ tokens cheaply from an approximation model q(x) and verify "
+            "all γ positions in one parallel target forward pass p(x).\n\n"
+            "### Algorithmic mechanism\n"
+            "Exact rejection sampling with residual resampling norm(max(0, p - q)) guarantees the "
+            "emitted token distribution matches p(x) identically.\n\n"
+            "### Benchmark setup\n"
+            "Verifies distribution equivalence via total variation distance and sweeps lookahead γ "
+            "to measure tokens per pass and net wall-clock speedup."
         ),
         "equations": [
             {
-                "name": "Exact Acceptance Probability",
+                "name": "Acceptance probability",
                 "formula": "P(accept x) = min(1, p(x) / q(x))",
                 "description": "Accepts drafted token x without modifying target distribution p(x).",
             },
             {
-                "name": "Residual Correction Distribution",
+                "name": "Residual correction",
                 "formula": "p'(x) = norm(max(0, p(x) - q(x)))",
-                "description": "Sampled on first rejection so marginal token distribution equals p(x) exactly.",
+                "description": "Sampled on first rejection so marginal distribution equals p(x) exactly.",
             },
             {
-                "name": "Expected Speedup",
+                "name": "Expected speedup",
                 "formula": "Speedup = (1 - alpha^(gamma + 1)) / ((1 - alpha) * (gamma * c + 1))",
-                "description": "Theoretical speedup as a function of acceptance rate alpha, lookahead gamma, and cost ratio c.",
+                "description": "Closed-form speedup from acceptance rate alpha, lookahead gamma, and cost ratio c.",
             },
         ],
         "param_schema": [
             {
                 "name": "gamma",
-                "label": "Draft Lookahead (gamma)",
+                "label": "Draft lookahead (γ)",
                 "type": "int",
                 "min": 1,
                 "max": 12,
@@ -741,7 +813,7 @@ if __name__ == "__main__":
             },
             {
                 "name": "alignment",
-                "label": "Draft-Target Alignment",
+                "label": "Draft-target alignment",
                 "type": "float",
                 "min": 0.3,
                 "max": 0.98,
@@ -751,7 +823,7 @@ if __name__ == "__main__":
             },
             {
                 "name": "cost_ratio",
-                "label": "Draft/Target Cost Ratio (c)",
+                "label": "Draft/target cost ratio (c)",
                 "type": "float",
                 "min": 0.01,
                 "max": 0.25,
@@ -761,7 +833,7 @@ if __name__ == "__main__":
             },
             {
                 "name": "trials",
-                "label": "Monte Carlo Steps",
+                "label": "Monte Carlo steps",
                 "type": "int",
                 "min": 200,
                 "max": 2000,
@@ -986,24 +1058,24 @@ if __name__ == "__main__":
             }
         ],
         "summary_markdown": (
-            "### Core Contribution\n"
-            "Rafailov et al. reparameterize the KL-constrained RLHF objective so the optimal policy "
-            "yields an implicit reward `r(x, y) = beta * log(pi_theta(y|x) / pi_ref(y|x))`. Plugging "
-            "this into the Bradley-Terry preference model reduces RLHF to a single binary cross-entropy "
-            "classification loss over chosen vs. rejected completions.\n\n"
-            "### Empirical Focus\n"
-            "This implementation optimizes a tabular softmax policy directly under the DPO loss and "
-            "sweeps training steps to measure preference accuracy, implicit reward margin, and KL "
-            "divergence from the reference policy as `beta` varies."
+            "### Core contribution\n"
+            "Rafailov et al. reparameterize KL-constrained RLHF into a closed-form binary "
+            "cross-entropy loss over preference pairs without fitting a separate reward model.\n\n"
+            "### Algorithmic mechanism\n"
+            "The optimal policy induces an implicit reward r(x, y) = β · log(π_θ(y|x) / π_ref(y|x)) "
+            "substituted directly into the Bradley-Terry preference model.\n\n"
+            "### Benchmark setup\n"
+            "Optimizes a tabular softmax policy under the DPO loss to measure reward margin growth "
+            "and KL divergence from π_ref as penalty β varies."
         ),
         "equations": [
             {
-                "name": "DPO Loss",
+                "name": "DPO loss",
                 "formula": "L_DPO = -E[ log sigma( beta * (log(pi(y_w)/pi_ref(y_w)) - log(pi(y_l)/pi_ref(y_l))) ) ]",
                 "description": "Directly increases relative log-likelihood of preferred response y_w over y_l.",
             },
             {
-                "name": "Implicit Reward",
+                "name": "Implicit reward",
                 "formula": "r_hat(x, y) = beta * log(pi_theta(y|x) / pi_ref(y|x))",
                 "description": "Closed-form reward recovered from policy-to-reference log-ratio.",
             },
@@ -1011,7 +1083,7 @@ if __name__ == "__main__":
         "param_schema": [
             {
                 "name": "beta",
-                "label": "KL Penalty (beta)",
+                "label": "KL penalty (β)",
                 "type": "float",
                 "min": 0.05,
                 "max": 1.0,
@@ -1021,7 +1093,7 @@ if __name__ == "__main__":
             },
             {
                 "name": "lr",
-                "label": "Learning Rate",
+                "label": "Learning rate",
                 "type": "float",
                 "min": 0.05,
                 "max": 1.0,
@@ -1031,7 +1103,7 @@ if __name__ == "__main__":
             },
             {
                 "name": "steps",
-                "label": "DPO Steps",
+                "label": "DPO steps",
                 "type": "int",
                 "min": 10,
                 "max": 100,

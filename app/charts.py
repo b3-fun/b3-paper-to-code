@@ -33,12 +33,14 @@ _ALLOWED_ATTR_RE = re.compile(r"^[a-zA-Z_:][a-zA-Z0-9_.:-]*$")
 _DANGEROUS_VAL_RE = re.compile(r"(javascript:|data:text/html|expression\s*\(|vbscript:)", re.IGNORECASE)
 
 _SERIES_PALETTE = [
-    ("var(--chart-1, #2450ff)", "#2450ff"),
-    ("var(--chart-2, #30b878)", "#30b878"),
-    ("var(--chart-3, #d89b38)", "#d89b38"),
-    ("var(--chart-4, #a78bfa)", "#a78bfa"),
-    ("var(--chart-5, #e25563)", "#e25563"),
+    ("var(--chart-1, #306aff)", "#306aff"),
+    ("var(--chart-zinc, #52525b)", "#52525b"),
+    ("var(--chart-2, #00a854)", "#00a854"),
+    ("var(--chart-3, #d98200)", "#d98200"),
+    ("var(--chart-4, #7c3aed)", "#7c3aed"),
 ]
+
+_FONT_SANS = "'Manrope App', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
 
 
 def _strip_ns(tag: str) -> str:
@@ -221,10 +223,10 @@ def _render_line_chart_svg(
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
         f'width="100%" height="100%" role="img" aria-label="{html.escape(title)}">',
         f"<title>{html.escape(title)}</title>",
-        f'<rect x="0" y="0" width="{width}" height="{height}" rx="8" fill="var(--bg-code, #080c18)" />',
-        f'<text x="{pad_l}" y="26" fill="var(--text-primary, #eceef5)" '
-        f'font-family="ui-monospace, SF Mono, Menlo, monospace" font-size="13" font-weight="600">'
-        f"{html.escape(title[:76])}</text>",
+        f'<rect x="0" y="0" width="{width}" height="{height}" rx="8" fill="var(--bg-code, #fafafa)" />',
+        f'<text x="{pad_l}" y="25" fill="var(--text-primary, #3f3f46)" '
+        f'font-family="{_FONT_SANS}" font-size="13" font-weight="600">'
+        f"{html.escape(title[:58])}</text>",
     ]
 
     # Horizontal gridlines & Y ticks
@@ -235,12 +237,12 @@ def _render_line_chart_svg(
         py = sy(val)
         parts.append(
             f'<line x1="{pad_l}" y1="{py:.1f}" x2="{width - pad_r}" y2="{py:.1f}" '
-            f'stroke="var(--border, #202a4d)" stroke-width="1" stroke-dasharray="3 3" />'
+            f'stroke="var(--border, #e4e4e7)" stroke-width="1" stroke-dasharray="3 3" />'
         )
         parts.append(
             f'<text x="{pad_l - 10}" y="{py + 4:.1f}" text-anchor="end" '
-            f'fill="var(--text-muted, #8489a3)" font-family="ui-monospace, SF Mono, Menlo, monospace" '
-            f'font-size="10.5">{html.escape(_fmt_num(val))}</text>'
+            f'fill="var(--text-muted, #71717a)" font-family="{_FONT_SANS}" '
+            f'font-size="11">{html.escape(_fmt_num(val))}</text>'
         )
 
     # X ticks (use unique sorted x points if small count, otherwise 5 evenly spaced)
@@ -252,22 +254,22 @@ def _render_line_chart_svg(
         px = sx(xv)
         parts.append(
             f'<line x1="{px:.1f}" y1="{pad_t}" x2="{px:.1f}" y2="{pad_t + plot_h}" '
-            f'stroke="var(--border, #202a4d)" stroke-width="1" stroke-opacity="0.45" />'
+            f'stroke="var(--border, #e4e4e7)" stroke-width="1" stroke-opacity="0.45" />'
         )
         parts.append(
             f'<text x="{px:.1f}" y="{pad_t + plot_h + 18}" text-anchor="middle" '
-            f'fill="var(--text-muted, #8489a3)" font-family="ui-monospace, SF Mono, Menlo, monospace" '
-            f'font-size="10.5">{html.escape(_fmt_num(xv))}</text>'
+            f'fill="var(--text-muted, #71717a)" font-family="{_FONT_SANS}" '
+            f'font-size="11">{html.escape(_fmt_num(xv))}</text>'
         )
 
     # Axes border
     parts.append(
         f'<line x1="{pad_l}" y1="{pad_t}" x2="{pad_l}" y2="{pad_t + plot_h}" '
-        f'stroke="var(--border-strong, #2f3d6e)" stroke-width="1.2" />'
+        f'stroke="var(--border-strong, #d4d4d8)" stroke-width="1.2" />'
     )
     parts.append(
         f'<line x1="{pad_l}" y1="{pad_t + plot_h}" x2="{width - pad_r}" y2="{pad_t + plot_h}" '
-        f'stroke="var(--border-strong, #2f3d6e)" stroke-width="1.2" />'
+        f'stroke="var(--border-strong, #d4d4d8)" stroke-width="1.2" />'
     )
 
     # Series paths & markers
@@ -284,8 +286,8 @@ def _render_line_chart_svg(
         for px, py in pts:
             cx, cy = sx(px), sy(py)
             parts.append(
-                f'<circle cx="{cx:.2f}" cy="{cy:.2f}" r="3.6" fill="{color_css}" '
-                f'stroke="var(--bg-code, #080c18)" stroke-width="1.4">'
+                f'<circle cx="{cx:.2f}" cy="{cy:.2f}" r="3.5" fill="{color_css}" '
+                f'stroke="var(--bg-code, #fafafa)" stroke-width="1.5">'
                 f"<title>{html.escape(s['label'])}: ({_fmt_num(px)}, {_fmt_num(py)})</title></circle>"
             )
 
@@ -295,27 +297,27 @@ def _render_line_chart_svg(
         s = series[idx]
         color_css, _ = _SERIES_PALETTE[idx % len(_SERIES_PALETTE)]
         lbl = s["label"][:22]
-        est_w = max(72, len(lbl) * 6.8 + 22)
+        est_w = max(72, len(lbl) * 6.5 + 22)
         legend_x -= est_w
         parts.append(
-            f'<rect x="{legend_x:.1f}" y="17" width="10" height="3" rx="1.5" fill="{color_css}" />'
+            f'<rect x="{legend_x:.1f}" y="17" width="10" height="4" rx="2" fill="{color_css}" />'
         )
         parts.append(
-            f'<text x="{legend_x + 14:.1f}" y="22" fill="var(--text-secondary, #b6bacb)" '
-            f'font-family="ui-monospace, SF Mono, Menlo, monospace" font-size="10.5">{html.escape(lbl)}</text>'
+            f'<text x="{legend_x + 14:.1f}" y="22.5" fill="var(--text-secondary, #52525b)" '
+            f'font-family="{_FONT_SANS}" font-size="11" font-weight="500">{html.escape(lbl)}</text>'
         )
 
     # Axis labels
     parts.append(
         f'<text x="{pad_l + plot_w / 2:.1f}" y="{height - 12}" text-anchor="middle" '
-        f'fill="var(--text-secondary, #b6bacb)" font-family="ui-monospace, SF Mono, Menlo, monospace" '
-        f'font-size="11">{html.escape(x_label[:48])}</text>'
+        f'fill="var(--text-secondary, #52525b)" font-family="{_FONT_SANS}" '
+        f'font-size="11.5" font-weight="500">{html.escape(x_label[:48])}</text>'
     )
     parts.append(
         f'<text x="16" y="{pad_t + plot_h / 2:.1f}" text-anchor="middle" '
         f'transform="rotate(-90 16 {pad_t + plot_h / 2:.1f})" '
-        f'fill="var(--text-secondary, #b6bacb)" font-family="ui-monospace, SF Mono, Menlo, monospace" '
-        f'font-size="11">{html.escape(y_label[:36])}</text>'
+        f'fill="var(--text-secondary, #52525b)" font-family="{_FONT_SANS}" '
+        f'font-size="11.5" font-weight="500">{html.escape(y_label[:36])}</text>'
     )
     parts.append("</svg>")
     return "\n".join(parts)
@@ -342,16 +344,16 @@ def _render_bar_chart_svg(
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
         f'width="100%" height="100%" role="img" aria-label="{html.escape(title)}">',
         f"<title>{html.escape(title)}</title>",
-        f'<rect x="0" y="0" width="{width}" height="{height}" rx="8" fill="var(--bg-code, #080c18)" />',
-        f'<text x="{pad_l}" y="26" fill="var(--text-primary, #eceef5)" '
-        f'font-family="ui-monospace, SF Mono, Menlo, monospace" font-size="13" font-weight="600">'
+        f'<rect x="0" y="0" width="{width}" height="{height}" rx="8" fill="var(--bg-code, #fafafa)" />',
+        f'<text x="{pad_l}" y="26" fill="var(--text-primary, #3f3f46)" '
+        f'font-family="{_FONT_SANS}" font-size="13" font-weight="600">'
         f"{html.escape(title[:76])}</text>",
     ]
 
     if not numeric:
         parts.append(
             f'<text x="{width / 2:.1f}" y="{height / 2:.1f}" text-anchor="middle" '
-            f'fill="var(--text-muted, #8489a3)" font-family="ui-monospace, SF Mono, Menlo, monospace" '
+            f'fill="var(--text-muted, #71717a)" font-family="{_FONT_SANS}" '
             f'font-size="12">No numeric benchmark metrics recorded yet.</text>'
         )
         parts.append("</svg>")
@@ -370,12 +372,12 @@ def _render_bar_chart_svg(
         py = pad_t + plot_h - frac * plot_h
         parts.append(
             f'<line x1="{pad_l}" y1="{py:.1f}" x2="{width - pad_r}" y2="{py:.1f}" '
-            f'stroke="var(--border, #202a4d)" stroke-width="1" stroke-dasharray="3 3" />'
+            f'stroke="var(--border, #e4e4e7)" stroke-width="1" stroke-dasharray="3 3" />'
         )
         parts.append(
             f'<text x="{pad_l - 8}" y="{py + 4:.1f}" text-anchor="end" '
-            f'fill="var(--text-muted, #8489a3)" font-family="ui-monospace, SF Mono, Menlo, monospace" '
-            f'font-size="10">{html.escape(_fmt_num(frac * max_v))}</text>'
+            f'fill="var(--text-muted, #71717a)" font-family="{_FONT_SANS}" '
+            f'font-size="10.5">{html.escape(_fmt_num(frac * max_v))}</text>'
         )
 
     slot_w = plot_w / len(numeric)
@@ -387,23 +389,24 @@ def _render_bar_chart_svg(
         color_css, _ = _SERIES_PALETTE[idx % len(_SERIES_PALETTE)]
         parts.append(
             f'<rect x="{cx - bar_w / 2:.1f}" y="{by:.1f}" width="{bar_w:.1f}" height="{max(2.0, bh):.1f}" '
-            f'rx="3" fill="{color_css}" />'
+            f'rx="4" fill="{color_css}" />'
         )
         parts.append(
             f'<text x="{cx:.1f}" y="{max(pad_t + 10, by - 6):.1f}" text-anchor="middle" '
-            f'fill="var(--text-primary, #eceef5)" font-family="ui-monospace, SF Mono, Menlo, monospace" '
-            f'font-size="10.5">{html.escape(_fmt_num(v))}</text>'
+            f'fill="var(--text-primary, #3f3f46)" font-family="{_FONT_SANS}" '
+            f'font-size="11" font-weight="600">{html.escape(_fmt_num(v))}</text>'
         )
-        short_k = k if len(k) <= 14 else k[:13] + "…"
+        short_k = k.replace("_", " ")
+        short_k = short_k if len(short_k) <= 16 else short_k[:15] + "…"
         parts.append(
             f'<text x="{cx:.1f}" y="{pad_t + plot_h + 18}" text-anchor="middle" '
-            f'fill="var(--text-secondary, #b6bacb)" font-family="ui-monospace, SF Mono, Menlo, monospace" '
-            f'font-size="10">{html.escape(short_k)}</text>'
+            f'fill="var(--text-secondary, #52525b)" font-family="{_FONT_SANS}" '
+            f'font-size="10.5">{html.escape(short_k)}</text>'
         )
 
     parts.append(
         f'<line x1="{pad_l}" y1="{pad_t + plot_h}" x2="{width - pad_r}" y2="{pad_t + plot_h}" '
-        f'stroke="var(--border-strong, #2f3d6e)" stroke-width="1.2" />'
+        f'stroke="var(--border-strong, #d4d4d8)" stroke-width="1.2" />'
     )
     parts.append("</svg>")
     return "\n".join(parts)

@@ -332,6 +332,8 @@ def test_svg_sanitizer_and_chart_renderer() -> None:
     bar_svg = render_benchmark_svg(title="Scalar Metrics", metrics={"speedup": 2.4, "alpha": 0.85})
     assert bar_svg.startswith("<svg")
     assert "<rect" in bar_svg
+    assert "Manrope App" in line_svg
+    assert "#306aff" in line_svg
 
 
 def test_sqlite_store_wal_and_cascade(tmp_path: Path) -> None:
@@ -399,6 +401,9 @@ def test_healthz_static_assets_and_cache_control(tmp_path: Path) -> None:
         assert html.status_code == 200
         assert "./styles.css" in html.text
         assert "./app.js" in html.text
+        assert "Paper brief &amp; benchmark" in html.text
+        assert 'id="nb-bench-svg"' in html.text
+        assert 'id="run-recap-inset"' in html.text
         assert "https://cdn." not in html.text
         assert "fonts.googleapis.com" not in html.text
         assert "no-cache" in html.headers["cache-control"]
@@ -580,3 +585,31 @@ def test_demo_mode_real_python_execution_and_export(
             assert "B3_BENCHMARK_JSON:" in proc.stdout
         finally:
             script_path.unlink(missing_ok=True)
+
+
+def test_lora_demo_metrics_distinct_and_comparison_persisted(tmp_path: Path) -> None:
+    cfg = _make_settings(tmp_path, demo_mode=True)
+    client = B3IQClient(cfg)
+    app = create_app(settings=cfg, client=client)
+
+    with TestClient(app) as tc:
+        ev = tc.post("/api/eval", json={"arxiv_id_or_query": "2106.09685"}).json()
+        assert ev["tests_passed"] is True
+        metrics = ev["metrics"]
+        assert metrics["param_reduction_x"] == 4.0
+        assert metrics["memory_saved_pct"] == 75.0
+        assert metrics["trainable_params"] == 256
+        assert metrics["full_params"] == 1024
+        assert "full_forward_ms" in metrics and "lora_forward_ms" in metrics
+        assert "forward_speedup" not in metrics
+
+        detail = tc.get(f"/api/notebooks/{ev['notebook_id']}").json()
+        base_run = detail["baseline_run"]
+        comp = base_run["chart_meta"].get("comparison") or []
+        assert [c["label"] for c in comp] == ["Trainable params", "Peak memory", "Forward latency"]
+
+        # Verify strict sentence-case labels on equations and sliders
+        eq_names = [e["name"] for e in detail["notebook"]["equations"]]
+        assert eq_names == ["LoRA update rule", "Forward pass", "Parameter count"]
+        slider_labels = [p["label"] for p in detail["notebook"]["param_schema"]]
+        assert slider_labels == ["Hidden dimension (d)", "LoRA rank (r)", "Optimization steps", "Enable LoRA"]

@@ -195,45 +195,45 @@
 
         <!-- Active Notebook Workbench -->
         <section class="notebook-view" id="notebook-view" hidden>
-          <!-- AppPageHeader: Paper Title, Meta, Actions & Quiet Verified Line -->
+          <!-- AppPageHeader: Meta & Actions Row, Full-Width Paper Title, Authors & Quiet Verified Line -->
           <header class="nb-page-header">
             <div class="nb-header-top">
-              <div class="nb-header-main">
-                <div class="nb-meta-row">
-                  <span class="b3-pill" data-tone="quiet" id="nb-arxiv-id">arXiv</span>
-                  <span class="nb-date" id="nb-published"></span>
-                  <div class="nb-categories" id="nb-categories"></div>
-                </div>
-                <h1 class="b3-title nb-title" id="nb-title">Loading paper...</h1>
-                <div class="nb-authors" id="nb-authors"></div>
+              <div class="nb-meta-row">
+                <span class="b3-pill" data-tone="quiet" id="nb-arxiv-id">arXiv</span>
+                <span class="nb-date" id="nb-published"></span>
+                <div class="nb-categories" id="nb-categories"></div>
               </div>
               <div class="nb-header-actions">
-                <a class="b3-btn b3-btn-raised" data-size="sm" id="nb-pdf-link" href="#" target="_blank" rel="noopener noreferrer" hidden>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <a class="b3-btn b3-btn-raised" data-size="xs" id="nb-pdf-link" href="#" target="_blank" rel="noopener noreferrer" hidden>
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>
                   </svg>
                   <span>arXiv PDF</span>
                 </a>
-                <a class="b3-btn b3-btn-raised" data-size="sm" id="nb-export-py" href="#" download>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <a class="b3-btn b3-btn-raised" data-size="xs" id="nb-export-py" href="#" download>
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>
                   </svg>
                   <span>Export .py</span>
                 </a>
-                <a class="b3-btn b3-btn-raised" data-size="sm" id="nb-export-json" href="#" download>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <a class="b3-btn b3-btn-raised" data-size="xs" id="nb-export-json" href="#" download>
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1"/><path d="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1"/>
                   </svg>
                   <span>JSON</span>
                 </a>
                 <span class="action-divider" aria-hidden="true"></span>
-                <button type="button" class="b3-btn b3-btn-ghost nb-delete-btn" data-size="sm" id="nb-delete-btn" title="Delete notebook">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <button type="button" class="b3-btn b3-btn-ghost nb-delete-btn" data-size="xs" id="nb-delete-btn" title="Delete notebook">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
                   </svg>
                   <span>Delete</span>
                 </button>
               </div>
+            </div>
+            <div class="nb-title-block">
+              <h1 class="b3-title nb-title" id="nb-title">Loading paper...</h1>
+              <div class="nb-authors" id="nb-authors"></div>
             </div>
 
             <!-- Quiet Verified Status Row (shown when completed, replacing loud 5-box pipeline card) -->
@@ -318,41 +318,41 @@
             </div>
           </section>
 
-          <!-- Main Above-the-Fold Split Grid: Paper Brief & Code | Hyperparameter Studio -->
+          <!-- Main Above-the-Fold Split Grid: Paper Brief & Benchmark | Hyperparameter Studio -->
           <div class="split-grid">
-            <!-- Left OvCard: Paper Brief & Equations / algorithm.py / benchmark.py -->
-            <section class="b3-card" data-kind="box" aria-label="Paper brief, equations, and source code">
+            <!-- Left OvCard: Paper Brief, Live Benchmark Chart, Core Equations / algorithm.py / benchmark.py -->
+            <section class="b3-card" data-kind="box" aria-label="Paper brief, benchmark comparison, and source code">
               <div class="b3-panel-head">
-                <h2 class="b3-heading">Paper brief &amp; equations</h2>
+                <h2 class="b3-heading">Paper brief &amp; benchmark</h2>
                 <div class="b3-seg" role="tablist" aria-label="Paper brief and source code views" id="brief-tablist">
-                  <button type="button" role="tab" id="tab-brief" aria-selected="true" data-panel="panel-brief">Brief &amp; math</button>
+                  <button type="button" role="tab" id="tab-brief" aria-selected="true" data-panel="panel-brief">Brief &amp; chart</button>
                   <button type="button" role="tab" id="tab-algorithm" aria-selected="false" data-panel="panel-algorithm">algorithm.py</button>
                   <button type="button" role="tab" id="tab-benchmark" aria-selected="false" data-panel="panel-benchmark">benchmark.py</button>
                 </div>
               </div>
 
               <div class="b3-card-body brief-panels">
-                <!-- Tab 1: Brief & Math -->
+                <!-- Tab 1: Structured Brief + Live Benchmark Comparison Chart + Core Equations -->
                 <div role="tabpanel" id="panel-brief" aria-labelledby="tab-brief" tabindex="0">
                   <div class="panel-inner-stack">
-                    <div class="prose" id="nb-summary"></div>
+                    <div class="brief-structured" id="nb-summary"></div>
+
+                    <figure class="bench-summary-card" id="nb-bench-summary" hidden>
+                      <div class="bench-summary-head">
+                        <span class="b3-group-label" id="nb-bench-title">Sandbox benchmark</span>
+                        <div class="bench-legend" id="nb-bench-legend"></div>
+                      </div>
+                      <div class="bench-svg-host" id="nb-bench-svg"></div>
+                      <figcaption class="visually-hidden" id="nb-bench-caption"></figcaption>
+                    </figure>
 
                     <div class="equations-block" id="nb-equations-block" hidden>
                       <div class="section-sub-head">
                         <span class="b3-group-label">Core equations</span>
                         <span class="b3-label tabular-nums" id="eq-count">0 equations</span>
                       </div>
-                      <div class="eq-inset">
-                        <ul class="b3-rows" id="nb-equations"></ul>
-                      </div>
-                    </div>
-
-                    <div class="wiki-section" id="nb-wiki-section" hidden>
-                      <div class="section-sub-head">
-                        <span class="b3-group-label">Concept references</span>
-                      </div>
-                      <div class="wiki-inset">
-                        <ul class="b3-rows" id="nb-wiki-list"></ul>
+                      <div class="eq-grid-wrap">
+                        <ul class="eq-grid" role="list" id="nb-equations"></ul>
                       </div>
                     </div>
                   </div>
@@ -439,14 +439,29 @@
                   </button>
                 </div>
 
-                <div class="sandbox-telemetry" id="sandbox-telemetry">
-                  <span>Ready to run parameter sweep</span>
-                </div>
-
-                <!-- Extra Empirical Metrics (shown cleanly if >2 metrics exist) -->
-                <div class="extra-metrics-wrap" id="extra-metrics-wrap" hidden>
-                  <span class="b3-group-label">All run metrics</span>
-                  <ul class="b3-rows extra-metrics-list" id="metrics-strip"></ul>
+                <div class="run-recap-inset" id="run-recap-inset">
+                  <div class="recap-head">
+                    <span class="b3-group-label">Last benchmark run</span>
+                    <span class="b3-pill tabular-nums" data-tone="quiet" id="recap-run-badge">Pending</span>
+                  </div>
+                  <dl class="recap-grid">
+                    <div class="recap-item">
+                      <dt>Config</dt>
+                      <dd class="tabular-nums" id="recap-config">—</dd>
+                    </div>
+                    <div class="recap-item">
+                      <dt>Sandbox</dt>
+                      <dd class="tabular-nums" id="sandbox-telemetry">Ready to run parameter sweep</dd>
+                    </div>
+                    <div class="recap-item" id="extra-metrics-wrap" hidden>
+                      <dt>Measured</dt>
+                      <dd class="tabular-nums" id="metrics-strip">—</dd>
+                    </div>
+                    <div class="recap-item">
+                      <dt>Runs</dt>
+                      <dd class="tabular-nums" id="recap-history">0 saved</dd>
+                    </div>
+                  </dl>
                 </div>
               </div>
             </section>
@@ -540,6 +555,19 @@
                 <div class="panel-inner">
                   <div class="events-table mono" id="events-list"></div>
                 </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Concept References Card (below the fold so 2-col studio stays balanced) -->
+          <section class="b3-card" data-kind="box" id="nb-wiki-section" hidden aria-label="Concept references">
+            <div class="b3-panel-head">
+              <h2 class="b3-heading">Concept references</h2>
+              <span class="b3-label">Wikipedia background context</span>
+            </div>
+            <div class="b3-card-body">
+              <div class="wiki-inset">
+                <ul class="b3-rows" role="list" id="nb-wiki-list"></ul>
               </div>
             </div>
           </section>
