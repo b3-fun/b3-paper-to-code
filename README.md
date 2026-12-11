@@ -2,6 +2,7 @@
 
 **Executable arXiv paper reproduction workbench on B3IQ.** Enter any arXiv ID (`1706.03762`, `2106.09685`, `2305.14314`) or topic — the agent pulls the paper via `io.b3os/arxiv`, grounds terms with `io.b3os/wikipedia`, synthesizes pure-Python algorithm + tests + parameterized benchmark, verifies and self-repairs inside an isolated `code-interpreter` Firecracker microVM (`egress: deny`), and lets you tweak hyperparameters live.
 
+<p>
 <a href="https://b3iq.org/deploy?repo=https://github.com/b3-fun/b3-paper-to-code">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./assets/deploy-on-b3iq-dark.svg">
@@ -9,6 +10,17 @@
     <img alt="Deploy on B3IQ" src="./assets/deploy-on-b3iq-dark.svg" height="38">
   </picture>
 </a>
+&nbsp;
+<a href="https://paper-to-code.b3iq.app">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/try-live-demo-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="./assets/try-live-demo-light.svg">
+    <img alt="Try Live Demo" src="./assets/try-live-demo-dark.svg" height="38">
+  </picture>
+</a>
+</p>
+
+> **Try it live:** [paper-to-code.b3iq.app](https://paper-to-code.b3iq.app) · **Browse all templates:** [b3iq.org/platform/templates](https://b3iq.org/platform/templates)
 
 <br/>
 

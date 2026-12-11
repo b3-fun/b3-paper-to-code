@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any, AsyncIterator
 
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
 from .arxiv_parser import CLASSIC_PAPERS, extract_arxiv_id, parse_arxiv_atom
@@ -61,13 +61,13 @@ def _build_export_python(nb: dict[str, Any]) -> str:
         return re.sub(r"^\s*from\s+__future__\s+import\s+.*$", "", src, flags=re.MULTILINE).strip()
 
     algo = _strip_future(nb.get("algorithm_py") or "")
-    tests = _strip_future(nb.get("test_algorithm_py") or "")
-    tests = re.sub(
-        r"^\s*from\s+algorithm\s+import\s+.*$",
-        "# (inlined algorithm module above)",
-        tests,
-        flags=re.MULTILINE,
+    algo_alias = (
+        "\n\n# Register inlined algorithm module so `import algorithm` and `from algorithm import ...` work standalone.\n"
+        "import sys as _b3_export_sys\n"
+        "_b3_export_sys.modules['algorithm'] = _b3_export_sys.modules[__name__]\n"
+        "algorithm = _b3_export_sys.modules[__name__]\n"
     )
+    tests = _strip_future(nb.get("test_algorithm_py") or "")
     tests = re.sub(
         r'if\s+__name__\s*==\s*["\']__main__["\']\s*:\s*\n\s*unittest\.main\(\)',
         "",
@@ -75,12 +75,6 @@ def _build_export_python(nb: dict[str, Any]) -> str:
     ).strip()
 
     bench = _strip_future(nb.get("benchmark_py") or "")
-    bench = re.sub(
-        r"^\s*from\s+algorithm\s+import\s+.*$",
-        "# (inlined algorithm module above)",
-        bench,
-        flags=re.MULTILINE,
-    )
     bench = re.sub(
         r'if\s+__name__\s*==\s*["\']__main__["\']\s*:\s*\n\s*main\(\)',
         "",
@@ -98,13 +92,15 @@ def _build_export_python(nb: dict[str, Any]) -> str:
         "    res = unittest.TextTestRunner(verbosity=1).run(suite)\n"
         "    if not res.wasSuccessful():\n"
         "        sys.exit(1)\n"
-        "    main()\n"
+        '    if "main" in globals() and callable(globals()["main"]):\n'
+        "        main()\n"
     )
     return (
         header
         + "# === algorithm.py ===\n"
         + algo
-        + "\n\n# === test_algorithm.py ===\n"
+        + algo_alias
+        + "\n# === test_algorithm.py ===\n"
         + tests
         + "\n\n# === benchmark.py ===\n"
         + bench
@@ -207,6 +203,10 @@ def create_app(
     @app.get("/favicon.svg")
     async def favicon_svg() -> FileResponse:
         return _serve_static("favicon.svg", "image/svg+xml")
+
+    @app.get("/favicon.ico")
+    async def favicon_ico() -> Response:
+        return Response(status_code=204)
 
     @app.get("/static/{filename}")
     async def static_file(filename: str) -> FileResponse:
@@ -378,8 +378,11 @@ def create_app(
 
     @app.delete("/api/notebooks/{notebook_id}")
     async def api_delete_notebook(notebook_id: str) -> dict[str, Any]:
-        orchestrator.cancel_notebook(notebook_id)
-        deleted = store.delete_notebook(notebook_id)
+        await orchestrator.cancel_notebook_async(notebook_id)
+        try:
+            deleted = store.delete_notebook(notebook_id)
+        finally:
+            orchestrator.clear_deleted_flag(notebook_id)
         if not deleted:
             raise HTTPException(status_code=404, detail="Notebook not found")
         return {"deleted": True, "id": notebook_id}

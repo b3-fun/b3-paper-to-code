@@ -1,12 +1,58 @@
 from __future__ import annotations
 
+import asyncio
+import logging
 import time
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from typing import Any
 from urllib.parse import urlencode
 
 import httpx
 
 from .config import Settings
+
+logger = logging.getLogger(__name__)
+
+_TRANSIENT_RETRY_STATUSES = {429, 503}
+_DEFAULT_RETRY_DELAYS = (1.5, 3.0, 5.0)
+_MAX_RETRY_AFTER_S = 6.0
+
+
+def _parse_retry_after(raw: str | None) -> float | None:
+    if not raw:
+        return None
+    val = raw.strip()
+    if not val:
+        return None
+    try:
+        secs = float(val)
+        return min(_MAX_RETRY_AFTER_S, max(0.0, secs))
+    except ValueError:
+        pass
+    try:
+        dt = parsedate_to_datetime(val)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        delta = (dt - datetime.now(timezone.utc)).total_seconds()
+        return min(_MAX_RETRY_AFTER_S, max(0.0, delta))
+    except Exception:
+        return None
+
+
+def _format_error_detail(status: int, code: str, detail: str) -> str:
+    low_code = code.lower()
+    low_detail = detail.lower()
+    if status == 429 and ("concurrency" in low_code or "concurrency" in low_detail):
+        return (
+            f"Sandbox concurrency limit reached ({detail}). "
+            "Wait for an active run to finish and retry."
+        )
+    if status == 429 and "rate" in low_code:
+        return f"B3IQ rate limit reached ({detail}). Please retry in a few seconds."
+    if status == 503 and ("node_unavailable" in low_code or "unavailable" in low_code):
+        return f"B3IQ compute node temporarily unavailable ({detail}). Please retry shortly."
+    return detail
 
 
 class B3IQError(Exception):
@@ -51,9 +97,11 @@ class B3IQClient:
         settings: Settings,
         *,
         transport: httpx.AsyncBaseTransport | None = None,
+        retry_delays: tuple[float, ...] = _DEFAULT_RETRY_DELAYS,
     ) -> None:
         self.settings = settings
         self.base_url = settings.b3iq_api_url
+        self._retry_delays = tuple(retry_delays)
         self._client = httpx.AsyncClient(
             base_url=self.base_url,
             transport=transport,
@@ -78,6 +126,8 @@ class B3IQClient:
             headers["authorization"] = f"Bearer {key}"
         elif for_infer:
             headers["authorization"] = "Bearer in-sandbox"
+        elif key == "in-sandbox":
+            logger.debug("Omitting placeholder 'in-sandbox' Authorization header for non-infer endpoint")
         if traceparent:
             headers["traceparent"] = traceparent
         return headers
@@ -99,52 +149,71 @@ class B3IQClient:
             content_type=content_type if (json_body is not None or content is not None) else None,
             traceparent=traceparent,
         )
-        try:
-            if content is not None:
-                resp = await self._client.request(
-                    method,
-                    path,
-                    content=content,
-                    headers=headers,
-                    timeout=timeout_s,
-                )
-            elif json_body is not None:
-                resp = await self._client.request(
-                    method,
-                    path,
-                    json=json_body,
-                    headers=headers,
-                    timeout=timeout_s,
-                )
-            else:
-                resp = await self._client.request(
-                    method,
-                    path,
-                    headers=headers,
-                    timeout=timeout_s,
-                )
-        except httpx.TimeoutException as exc:
-            raise B3IQError(
-                status=504,
-                code="upstream_timeout",
-                detail=f"Request to B3IQ timed out after {timeout_s:.0f}s",
-                endpoint=path,
-            ) from exc
-        except httpx.HTTPError as exc:
-            raise B3IQError(
-                status=502,
-                code="upstream_unreachable",
-                detail=f"Could not reach B3IQ gateway at {self.base_url}: {exc}",
-                endpoint=path,
-            ) from exc
+        max_retries = len(self._retry_delays)
+        resp: httpx.Response | None = None
+        for attempt in range(max_retries + 1):
+            try:
+                if content is not None:
+                    resp = await self._client.request(
+                        method,
+                        path,
+                        content=content,
+                        headers=headers,
+                        timeout=timeout_s,
+                    )
+                elif json_body is not None:
+                    resp = await self._client.request(
+                        method,
+                        path,
+                        json=json_body,
+                        headers=headers,
+                        timeout=timeout_s,
+                    )
+                else:
+                    resp = await self._client.request(
+                        method,
+                        path,
+                        headers=headers,
+                        timeout=timeout_s,
+                    )
+            except httpx.TimeoutException as exc:
+                raise B3IQError(
+                    status=504,
+                    code="upstream_timeout",
+                    detail=f"Request to B3IQ timed out after {timeout_s:.0f}s",
+                    endpoint=path,
+                ) from exc
+            except httpx.HTTPError as exc:
+                raise B3IQError(
+                    status=502,
+                    code="upstream_unreachable",
+                    detail=f"Could not reach B3IQ gateway at {self.base_url}: {exc}",
+                    endpoint=path,
+                ) from exc
+
+            if resp.status_code in _TRANSIENT_RETRY_STATUSES and attempt < max_retries:
+                retry_after = _parse_retry_after(resp.headers.get("retry-after"))
+                delay = retry_after if retry_after is not None else self._retry_delays[attempt]
+                if delay > 0:
+                    await asyncio.sleep(delay)
+                continue
+            break
+
+        assert resp is not None
 
         if resp.status_code == 204 or not resp.content:
             if resp.is_success:
                 return {}
+            code = f"http_{resp.status_code}"
+            detail = _format_error_detail(
+                resp.status_code,
+                code,
+                resp.reason_phrase or "Upstream error",
+            )
             raise B3IQError(
                 status=resp.status_code,
-                code=f"http_{resp.status_code}",
-                detail=resp.reason_phrase or "Upstream error",
+                code=code,
+                detail=detail,
                 endpoint=path,
             )
 
@@ -167,7 +236,7 @@ class B3IQClient:
             raise B3IQError(
                 status=resp.status_code,
                 code=code,
-                detail=detail,
+                detail=_format_error_detail(resp.status_code, code, detail),
                 endpoint=path,
             )
 

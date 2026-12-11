@@ -51,7 +51,6 @@ services:
     memory_mib: 2048
     uses:
       - model/b3os/default
-      - vision
       - pack/io.b3os/arxiv
       - pack/io.b3os/wikipedia
       - sandbox/runner

@@ -501,7 +501,7 @@ def test_papers_search_and_full_self_repair_pipeline_and_rerun(tmp_path: Path) -
 def test_upstream_failure_returns_honest_structured_error(tmp_path: Path) -> None:
     cfg = _make_settings(tmp_path, demo_mode=False)
     gw = MockB3IQGateway(upstream_down=True)
-    client = B3IQClient(cfg, transport=httpx.MockTransport(gw.handler))
+    client = B3IQClient(cfg, transport=httpx.MockTransport(gw.handler), retry_delays=(0.0, 0.0, 0.0))
     app = create_app(settings=cfg, client=client)
 
     with TestClient(app) as tc:
@@ -518,6 +518,7 @@ def test_upstream_failure_returns_honest_structured_error(tmp_path: Path) -> Non
         assert "event: error" in sse_text
         nb = tc.get(f"/api/notebooks/{nb_id}").json()["notebook"]
         assert nb["status"] == "failed"
+        assert nb["title"] == "1706.03762 (failed)"
         assert nb["last_error"]["code"] == "service_unavailable"
 
 
@@ -613,3 +614,147 @@ def test_lora_demo_metrics_distinct_and_comparison_persisted(tmp_path: Path) -> 
         assert eq_names == ["LoRA update rule", "Forward pass", "Parameter count"]
         slider_labels = [p["label"] for p in detail["notebook"]["param_schema"]]
         assert slider_labels == ["Hidden dimension (d)", "LoRA rank (r)", "Optimization steps", "Enable LoRA"]
+
+
+@pytest.mark.asyncio
+async def test_b3iq_client_retries_429_503_and_never_retries_4xx(tmp_path: Path) -> None:
+    from app.b3iq_client import B3IQError
+
+    cfg = Settings(
+        app_name="b3-paper-to-code",
+        b3iq_api_url="http://127.0.0.1:7700",
+        b3iq_api_key="in-sandbox",
+        b3iq_model="b3os/default",
+        b3iq_sandbox_id=None,
+        data_dir=tmp_path,
+        db_path=tmp_path / "retry.db",
+        demo_mode=False,
+        max_concurrent_runs=2,
+    )
+
+    attempts = {"count": 0}
+    seen_auth: list[tuple[str, str | None]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen_auth.append((request.url.path, request.headers.get("authorization")))
+        if request.url.path == "/v1/sandboxes":
+            attempts["count"] += 1
+            if attempts["count"] <= 2:
+                return httpx.Response(
+                    503 if attempts["count"] == 1 else 429,
+                    headers={"Retry-After": "0"},
+                    json={"error": {"code": "concurrency_limited", "message": "too many sandboxes"}},
+                )
+            return httpx.Response(201, json={"id": "sbx_recovered"})
+        if request.url.path == "/v1/actions/call":
+            attempts["count"] += 1
+            return httpx.Response(404, json={"error": {"code": "not_found", "message": "missing"}})
+        if request.url.path == "/v1/infer/chat/completions":
+            return httpx.Response(
+                200,
+                json={"choices": [{"message": {"content": "ok"}}], "model": "b3os/default"},
+            )
+        return httpx.Response(429, json={"error": {"code": "concurrency_limited", "message": "max concurrent reached"}})
+
+    client = B3IQClient(cfg, transport=httpx.MockTransport(handler), retry_delays=(0.0, 0.0, 0.0))
+    try:
+        sbx = await client.create_runner_sandbox()
+        assert sbx["id"] == "sbx_recovered"
+        assert attempts["count"] == 3
+        # Placeholder "in-sandbox" must NOT be sent on non-infer endpoints
+        assert seen_auth[0] == ("/v1/sandboxes", None)
+
+        # Infer endpoint MAY carry Bearer in-sandbox
+        await client.chat_completion([{"role": "user", "content": "hi"}])
+        assert seen_auth[-1] == ("/v1/infer/chat/completions", "Bearer in-sandbox")
+
+        # 404 must NOT be retried
+        before = attempts["count"]
+        with pytest.raises(B3IQError) as exc_info:
+            await client.call_action("io.b3os/arxiv/search@1", {"query": "test"})
+        assert exc_info.value.status == 404
+        assert attempts["count"] == before + 1
+
+        # Exhausted 429 concurrency_limited yields human-readable message
+        with pytest.raises(B3IQError) as exc_429:
+            await client._request("GET", "/v1/other")
+        assert exc_429.value.status == 429
+        assert "concurrency limit" in exc_429.value.detail.lower()
+    finally:
+        await client.aclose()
+
+
+def test_export_python_handles_import_algorithm_module() -> None:
+    from app.main import _build_export_python
+
+    nb = {
+        "title": "Import Test Paper",
+        "arxiv_id": "9999.00001",
+        "abs_url": "https://arxiv.org/abs/9999.00001",
+        "authors": ["Ada Lovelace"],
+        "default_params": {"n": 4},
+        "algorithm_py": "def compute(n):\n    return n * 2\n",
+        "test_algorithm_py": (
+            "import unittest\n"
+            "import algorithm\n"
+            "class TestAlgo(unittest.TestCase):\n"
+            "    def test_compute(self):\n"
+            "        self.assertEqual(algorithm.compute(5), 10)\n"
+        ),
+        "benchmark_py": (
+            "import json\n"
+            "import algorithm as alg\n"
+            "def main():\n"
+            "    print('B3_BENCHMARK_JSON:' + json.dumps({'metrics': {'val': alg.compute(4)}}))\n"
+            "if __name__ == '__main__':\n"
+            "    main()\n"
+        ),
+    }
+    script = _build_export_python(nb)
+    with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False) as tf:
+        tf.write(script)
+        script_path = Path(tf.name)
+    try:
+        proc = subprocess.run(
+            [sys.executable, str(script_path)],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+        assert proc.returncode == 0, f"Exported script failed:\n{proc.stderr}"
+        assert "B3_BENCHMARK_JSON:" in proc.stdout
+    finally:
+        script_path.unlink(missing_ok=True)
+
+
+def test_benchmark_crash_not_marked_passing(tmp_path: Path) -> None:
+    cfg = _make_settings(tmp_path)
+    gw = MockB3IQGateway()
+
+    orig_handler = gw.handler
+
+    def crash_bench_handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST" and request.url.path.endswith("/exec"):
+            body = json.loads(request.content.decode("utf-8"))
+            cmd = body.get("cmd", [])
+            if "benchmark.py" in " ".join(cmd):
+                return httpx.Response(
+                    200,
+                    json={
+                        "object": "exec_result",
+                        "exit_code": 1,
+                        "timed_out": False,
+                        "stdout": "",
+                        "stderr": "ZeroDivisionError: division by zero\n",
+                        "duration_ms": 5.0,
+                    },
+                )
+        return orig_handler(request)
+
+    client = B3IQClient(cfg, transport=httpx.MockTransport(crash_bench_handler), retry_delays=(0.0, 0.0, 0.0))
+    app = create_app(settings=cfg, client=client)
+    with TestClient(app) as tc:
+        r = tc.post("/api/eval", json={"arxiv_id_or_query": "1706.03762", "max_repair_attempts": 0})
+        assert r.status_code == 200
+        assert r.json()["tests_passed"] is False

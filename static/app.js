@@ -36,6 +36,10 @@
     editAlgoMode: false,
     eventSource: null,
     pollTimer: null,
+    sseConnected: false,
+    lastSseAt: 0,
+    launching: false,
+    loadSeq: 0,
     rerunning: false,
     hasUserRerun: false,
   };
@@ -148,6 +152,62 @@
       setStatusIndicator("warning", "Demo");
     } else {
       setStatusIndicator("live", "Ready");
+    }
+  }
+
+  function syncStatusFromState() {
+    if (
+      state.launching ||
+      state.rerunning ||
+      (state.notebook && (state.notebook.status === "queued" || state.notebook.status === "running"))
+    ) {
+      setStatusIndicator("live", "Running");
+    } else {
+      restoreIdleStatus();
+    }
+  }
+
+  function setLaunchControlsDisabled(disabled) {
+    els.reproduceBtn.disabled = disabled;
+    els.quickpicksGrid.querySelectorAll("button").forEach((btn) => {
+      btn.disabled = disabled;
+    });
+    els.searchResultsGrid.querySelectorAll("button").forEach((btn) => {
+      btn.disabled = disabled;
+    });
+  }
+
+  function syncSidebarNotebookSummary(nb) {
+    if (!nb || !nb.id) return;
+    const item = state.notebooks.find((n) => n.id === nb.id);
+    if (!item) return;
+    let changed = false;
+    if (nb.title && item.title !== nb.title) {
+      item.title = nb.title;
+      changed = true;
+    }
+    if (nb.arxiv_id !== undefined && item.arxiv_id !== nb.arxiv_id) {
+      item.arxiv_id = nb.arxiv_id;
+      changed = true;
+    }
+    if (nb.status && item.status !== nb.status) {
+      item.status = nb.status;
+      changed = true;
+    }
+    if (nb.tests_passed !== undefined && item.tests_passed !== nb.tests_passed) {
+      item.tests_passed = nb.tests_passed;
+      changed = true;
+    }
+    if (nb.repair_attempts !== undefined && item.repair_attempts !== nb.repair_attempts) {
+      item.repair_attempts = nb.repair_attempts;
+      changed = true;
+    }
+    if (state.activeId === nb.id && Array.isArray(state.runs) && item.run_count !== state.runs.length) {
+      item.run_count = state.runs.length;
+      changed = true;
+    }
+    if (changed) {
+      renderNotebookList();
     }
   }
 
@@ -816,11 +876,14 @@
     return sentences.slice(0, 2).join(" ");
   }
 
-  function renderProse(container, markdown) {
+  function renderProse(container, markdown, status) {
     container.textContent = "";
     const summaryText = extractConciseSummary(markdown);
     if (!summaryText) {
-      container.appendChild(el("p", { class: "brief-summary", text: "Synthesizing paper summary..." }));
+      const placeholder = status === "failed"
+        ? "Paper reproduction failed before synthesis completed."
+        : "Synthesizing paper summary...";
+      container.appendChild(el("p", { class: "brief-summary", text: placeholder }));
       return;
     }
     const p = el("p", { class: "brief-summary" });
@@ -856,13 +919,16 @@
     }
   }
 
-  function renderPythonCode(container, source) {
+  function renderPythonCode(container, source, status) {
     container.textContent = "";
     const text = source || "";
     if (!text.trim()) {
+      const placeholder = status === "failed"
+        ? "# Synthesis did not complete (notebook failed)"
+        : "# Waiting for synthesis...";
       container.appendChild(el("div", { class: "code-line" }, [
         el("span", { class: "ln", text: "1" }),
-        el("span", { class: "lc tok-com", text: "# Waiting for synthesis..." }),
+        el("span", { class: "lc tok-com", text: placeholder }),
       ]));
       return;
     }
@@ -879,12 +945,12 @@
     container.appendChild(frag);
   }
 
-  function mountSanitizedSvg(container, svgMarkup) {
+  function mountSanitizedSvg(container, svgMarkup, emptyText) {
     container.textContent = "";
     if (!svgMarkup || !svgMarkup.includes("<svg")) {
       container.appendChild(el("div", {
         class: "chart-placeholder",
-        text: "No benchmark plot recorded for this run yet.",
+        text: emptyText || "No benchmark plot recorded for this run yet.",
       }));
       els.downloadSvgBtn.disabled = true;
       return;
@@ -1537,7 +1603,9 @@
       ]);
       mainBtn.addEventListener("click", () => {
         closeMobileSidebar();
-        loadNotebook(nb.id);
+        loadNotebook(nb.id).catch((err) => {
+          showAlert((err && err.code) || "Load error", (err && err.message) || "Failed to load notebook");
+        });
       });
 
       const delBtn = el("button", {
@@ -1641,14 +1709,23 @@
     els.paramsJsonInput.value = JSON.stringify(state.currentParams, null, 2);
   }
 
-  function renderParamControls() {
-    els.paramsSliders.textContent = "";
+  function renderParamControls({ preserveFocus = false } = {}) {
     const nb = state.notebook;
     if (!nb) return;
+    if (
+      preserveFocus &&
+      (els.paramsSliders.contains(document.activeElement) || document.activeElement === els.paramsJsonInput)
+    ) {
+      return;
+    }
+    els.paramsSliders.textContent = "";
     const schema = nb.param_schema || [];
     if (!schema.length) {
+      const emptyMsg = nb.status === "failed"
+        ? "No parameters available — reproduction failed before synthesis."
+        : "Parameters will appear once synthesis finishes.";
       els.paramsSliders.appendChild(
-        el("div", { class: "param-empty", text: "Parameters will appear once synthesis finishes." })
+        el("div", { class: "param-empty", text: emptyMsg })
       );
       syncParamsJson();
       return;
@@ -1750,23 +1827,36 @@
     }
 
     if (!run) {
+      const isFailed = Boolean(nb && nb.status === "failed");
       els.kpi1Label.textContent = "Primary metric";
       els.kpi1Value.textContent = "—";
-      els.kpi1Sub.textContent = "Waiting for benchmark";
+      els.kpi1Sub.textContent = isFailed ? "Benchmark not run" : "Waiting for benchmark";
       els.kpi1Sub.className = "kpi-sub";
       els.kpi2Label.textContent = "Secondary metric";
       els.kpi2Value.textContent = "—";
-      els.kpi2Sub.textContent = "Waiting for benchmark";
+      els.kpi2Sub.textContent = isFailed ? "Benchmark not run" : "Waiting for benchmark";
       els.kpi2Sub.className = "kpi-sub";
       els.kpiRuntimeValue.textContent = "—";
-      els.kpiRuntimeSub.textContent = "Isolated Firecracker";
+      els.kpiRuntimeSub.textContent = isFailed ? "Run aborted" : "Isolated Firecracker";
       els.nbBenchSummary.hidden = true;
-      els.runStatusLine.textContent = "Ready for parameter sweep";
-      els.activeRunCaption.textContent = "Waiting for baseline run";
+      els.runStatusLine.textContent = isFailed
+        ? "Reproduction failed — sweep unavailable"
+        : "Ready for parameter sweep";
+      els.activeRunCaption.textContent = isFailed
+        ? "No baseline run recorded"
+        : "Waiting for baseline run";
       els.chartTimingPill.textContent = "";
-      mountSanitizedSvg(els.chartFrame, "");
-      els.runStdout.textContent = "(waiting for sandbox output)";
-      els.runStderr.textContent = "(empty)";
+      mountSanitizedSvg(
+        els.chartFrame,
+        "",
+        isFailed ? "Benchmark did not run because reproduction failed." : null
+      );
+      els.runStdout.textContent = isFailed
+        ? "(no sandbox output — failed before execution)"
+        : "(waiting for sandbox output)";
+      els.runStderr.textContent = isFailed && nb.last_error && nb.last_error.detail
+        ? nb.last_error.detail
+        : "(empty)";
       return;
     }
 
@@ -1906,8 +1996,11 @@
     els.runsTbody.textContent = "";
     els.runsCountLabel.textContent = `${state.runs.length} run${state.runs.length === 1 ? "" : "s"}`;
     if (!state.runs.length) {
+      const emptyRunsText = state.notebook && state.notebook.status === "failed"
+        ? "No sandbox runs — reproduction failed before execution."
+        : "No sandbox runs recorded yet.";
       els.runsTbody.appendChild(
-        el("tr", {}, [el("td", { colspan: "7", class: "b3-label", text: "No sandbox runs recorded yet." })])
+        el("tr", {}, [el("td", { colspan: "7", class: "b3-label", text: emptyRunsText })])
       );
       return;
     }
@@ -2017,7 +2110,7 @@
     return parts.join(" · ");
   }
 
-  function renderNotebook() {
+  function renderNotebook({ preserveInputs = false } = {}) {
     const nb = state.notebook;
     if (!nb) {
       els.welcomeView.hidden = false;
@@ -2048,7 +2141,7 @@
     els.nbExportJson.href = `./api/notebooks/${encodeURIComponent(nb.id)}/export.json`;
 
     // Concise 2-Sentence Brief & Compact 3-Column Core Equations Grid (strict sentence case)
-    renderProse(els.nbSummary, nb.summary_markdown || nb.abstract);
+    renderProse(els.nbSummary, nb.summary_markdown || nb.abstract, nb.status);
     const eqs = nb.equations || [];
     els.nbEquationsBlock.hidden = eqs.length === 0;
     els.nbEquations.dataset.cols = String(Math.min(3, Math.max(1, eqs.length)));
@@ -2107,18 +2200,19 @@
     }
 
     // Code viewers
-    renderPythonCode(els.codeAlgorithm, nb.algorithm_py);
-    if (!state.editAlgoMode) {
+    renderPythonCode(els.codeAlgorithm, nb.algorithm_py, nb.status);
+    if (!state.editAlgoMode && document.activeElement !== els.editorAlgorithm) {
       els.editorAlgorithm.value = nb.algorithm_py || "";
     }
-    renderPythonCode(els.codeTests, nb.test_algorithm_py);
-    renderPythonCode(els.codeBenchmark, nb.benchmark_py);
+    renderPythonCode(els.codeTests, nb.test_algorithm_py, nb.status);
+    renderPythonCode(els.codeBenchmark, nb.benchmark_py, nb.status);
 
     // Hyperparameter controls
-    renderParamControls();
+    renderParamControls({ preserveFocus: preserveInputs });
     els.rerunBtn.disabled = state.rerunning || !nb.algorithm_py || !nb.benchmark_py;
 
     updateStepperFromEvents(state.events, nb.status);
+    syncSidebarNotebookSummary(nb);
     renderRunsTable();
     renderActiveRun();
   }
@@ -2133,6 +2227,8 @@
       clearInterval(state.pollTimer);
       state.pollTimer = null;
     }
+    state.sseConnected = false;
+    state.lastSseAt = 0;
   }
 
   async function refreshNotebookList() {
@@ -2142,38 +2238,47 @@
   }
 
   async function loadNotebook(notebookId, { attachStream = true } = {}) {
-    clearAlert();
-    closeEventStream();
-    state.activeId = notebookId;
-    state.editAlgoMode = false;
-    state.hasUserRerun = false;
-    els.editorAlgorithm.hidden = true;
-    els.codeAlgorithm.hidden = false;
-    els.toggleEditAlgoLabel.textContent = "Edit";
-    els.traceDrawer.hidden = true;
-    els.toggleTraceBtn.setAttribute("aria-expanded", "false");
-    els.toggleTraceLiveBtn.setAttribute("aria-expanded", "false");
+    const reqSeq = ++state.loadSeq;
+    try {
+      const data = await apiFetch(`./api/notebooks/${encodeURIComponent(notebookId)}`);
+      if (reqSeq !== state.loadSeq) return;
 
-    const data = await apiFetch(`./api/notebooks/${encodeURIComponent(notebookId)}`);
-    state.notebook = data.notebook;
-    state.runs = data.runs || [];
-    state.baselineRun = data.baseline_run || state.runs.find((r) => r.kind === "baseline") || null;
-    state.selectedRunId = state.runs[0] ? state.runs[0].id : null;
-    state.events = data.events || [];
-    state.currentParams = {
-      ...(state.notebook.default_params || {}),
-      ...((state.runs[0] && state.runs[0].params) ? state.runs[0].params : {}),
-    };
+      clearAlert();
+      closeEventStream();
+      state.activeId = notebookId;
+      state.editAlgoMode = false;
+      state.hasUserRerun = false;
+      els.overrideCodeToggle.checked = false;
+      els.editorAlgorithm.hidden = true;
+      els.codeAlgorithm.hidden = false;
+      els.toggleEditAlgoLabel.textContent = "Edit";
+      els.traceDrawer.hidden = true;
+      els.toggleTraceBtn.setAttribute("aria-expanded", "false");
+      els.toggleTraceLiveBtn.setAttribute("aria-expanded", "false");
 
-    if (state.notebook.status === "failed" && state.notebook.last_error) {
-      showAlert(state.notebook.last_error.code, state.notebook.last_error.detail);
-    }
+      state.notebook = data.notebook;
+      state.runs = data.runs || [];
+      state.baselineRun = data.baseline_run || state.runs.find((r) => r.kind === "baseline") || null;
+      state.selectedRunId = state.runs[0] ? state.runs[0].id : null;
+      state.events = data.events || [];
+      state.currentParams = {
+        ...(state.notebook.default_params || {}),
+        ...((state.runs[0] && state.runs[0].params) ? state.runs[0].params : {}),
+      };
 
-    renderNotebookList();
-    renderNotebook();
+      if (state.notebook.status === "failed" && state.notebook.last_error) {
+        showAlert(state.notebook.last_error.code, state.notebook.last_error.detail);
+      }
 
-    if (attachStream && (state.notebook.status === "queued" || state.notebook.status === "running")) {
-      subscribeToStream(notebookId);
+      renderNotebookList();
+      renderNotebook();
+
+      if (attachStream && (state.notebook.status === "queued" || state.notebook.status === "running")) {
+        subscribeToStream(notebookId);
+      }
+    } catch (err) {
+      if (reqSeq !== state.loadSeq) return;
+      showAlert((err && err.code) || "Load error", (err && err.message) || "Failed to load notebook");
     }
   }
 
@@ -2184,13 +2289,36 @@
     const es = new EventSource(url);
     state.eventSource = es;
 
+    es.onopen = () => {
+      if (state.eventSource === es) {
+        state.sseConnected = true;
+        state.lastSseAt = Date.now();
+      }
+    };
+
+    es.addEventListener("ping", () => {
+      if (state.eventSource === es) {
+        state.sseConnected = true;
+        state.lastSseAt = Date.now();
+      }
+    });
+
     const handleEvent = (evType) => (msg) => {
       if (state.activeId !== notebookId) return;
+      state.sseConnected = true;
+      state.lastSseAt = Date.now();
+
       let payload = {};
       try { payload = JSON.parse(msg.data); } catch (_e) {}
       const seq = parseInt(msg.lastEventId || "0", 10) || (state.events.length + 1);
       if (!state.events.some((e) => e.seq === seq)) {
         state.events.push({ seq, event_type: evType, payload });
+      }
+      if (evType === "paper" && state.notebook) {
+        if (payload.title) state.notebook.title = payload.title;
+        if (payload.arxiv_id) state.notebook.arxiv_id = payload.arxiv_id;
+        els.nbTitle.textContent = state.notebook.title || state.notebook.query;
+        syncSidebarNotebookSummary(state.notebook);
       }
       updateStepperFromEvents(state.events, evType === "error" ? "failed" : evType === "complete" ? "completed" : "running");
 
@@ -2203,11 +2331,11 @@
           if (!state.selectedRunId && state.runs[0]) state.selectedRunId = state.runs[0].id;
           if (!Object.keys(state.currentParams).length) {
             state.currentParams = {
-      ...(state.notebook.default_params || {}),
-      ...((state.runs[0] && state.runs[0].params) ? state.runs[0].params : {}),
-    };
+              ...(state.notebook.default_params || {}),
+              ...((state.runs[0] && state.runs[0].params) ? state.runs[0].params : {}),
+            };
           }
-          renderNotebook();
+          renderNotebook({ preserveInputs: true });
         }).catch(() => {});
       }
 
@@ -2226,6 +2354,7 @@
     }
 
     es.onerror = () => {
+      state.sseConnected = false;
       if (state.notebook && (state.notebook.status === "completed" || state.notebook.status === "failed")) {
         closeEventStream();
       }
@@ -2234,6 +2363,10 @@
     state.pollTimer = setInterval(async () => {
       if (state.activeId !== notebookId) {
         closeEventStream();
+        return;
+      }
+      // Only poll as a fallback when SSE is disconnected or has gone quiet.
+      if (state.sseConnected && (Date.now() - state.lastSseAt) < 12000) {
         return;
       }
       try {
@@ -2250,7 +2383,7 @@
             ...((state.runs[0] && state.runs[0].params) ? state.runs[0].params : {}),
           };
         }
-        renderNotebook();
+        renderNotebook({ preserveInputs: true });
         if (d.notebook.status === "completed" || d.notebook.status === "failed") {
           closeEventStream();
           if (d.notebook.status === "failed" && d.notebook.last_error) {
@@ -2313,10 +2446,25 @@
 
   async function startReproduction(queryOverride) {
     const q = (queryOverride || els.paperInput.value).trim();
-    if (!q) return;
+    if (!q || state.launching) return;
+
+    const normQ = q.toLowerCase();
+    const existingActive = state.notebooks.find(
+      (n) =>
+        (n.status === "queued" || n.status === "running") &&
+        (String(n.query || "").trim().toLowerCase() === normQ ||
+          String(n.arxiv_id || "").trim().toLowerCase() === normQ)
+    );
+    if (existingActive) {
+      els.searchTray.hidden = true;
+      await loadNotebook(existingActive.id, { attachStream: true });
+      return;
+    }
+
     clearAlert();
     els.searchTray.hidden = true;
-    els.reproduceBtn.disabled = true;
+    state.launching = true;
+    setLaunchControlsDisabled(true);
     setStatusIndicator("live", "Running");
     try {
       const data = await apiFetch("./api/notebooks", {
@@ -2329,8 +2477,9 @@
     } catch (err) {
       showAlert(err.code || "Create error", err.message);
     } finally {
-      els.reproduceBtn.disabled = false;
-      restoreIdleStatus();
+      state.launching = false;
+      setLaunchControlsDisabled(false);
+      syncStatusFromState();
     }
   }
 
@@ -2380,9 +2529,9 @@
       showAlert(err.code || "Rerun error", err.message);
     } finally {
       state.rerunning = false;
-      els.rerunBtn.disabled = false;
+      els.rerunBtn.disabled = !(state.notebook && state.notebook.algorithm_py && state.notebook.benchmark_py);
       els.rerunBtnLabel.textContent = "Re-run";
-      restoreIdleStatus();
+      syncStatusFromState();
     }
   }
 
@@ -2455,8 +2604,10 @@
     closeEventStream();
     state.activeId = null;
     state.notebook = null;
+    els.overrideCodeToggle.checked = false;
     renderNotebookList();
     renderNotebook();
+    syncStatusFromState();
     els.paperInput.focus();
   });
 
@@ -2492,10 +2643,12 @@
 
   els.resetParamsBtn.addEventListener("click", () => {
     if (!state.notebook) return;
-    state.currentParams = {
-      ...(state.notebook.default_params || {}),
-      ...((state.runs[0] && state.runs[0].params) ? state.runs[0].params : {}),
-    };
+    const defaultParams = state.notebook.default_params && Object.keys(state.notebook.default_params).length
+      ? state.notebook.default_params
+      : (state.baselineRun && state.baselineRun.params)
+        || (state.runs.length ? state.runs[state.runs.length - 1].params : {})
+        || {};
+    state.currentParams = { ...defaultParams };
     renderParamControls();
   });
 

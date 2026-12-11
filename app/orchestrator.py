@@ -5,6 +5,7 @@ import json
 import math
 import os
 import re
+import sqlite3
 import sys
 import tempfile
 import time
@@ -241,6 +242,7 @@ class PaperLabOrchestrator:
         self._sem = asyncio.Semaphore(settings.max_concurrent_runs)
         self._tasks: dict[str, asyncio.Task[None]] = {}
         self._subscribers: dict[str, set[asyncio.Queue[dict[str, Any] | None]]] = {}
+        self._deleted_ids: set[str] = set()
 
     async def shutdown(self) -> None:
         tasks = list(self._tasks.values())
@@ -254,8 +256,13 @@ class PaperLabOrchestrator:
                 q.put_nowait(None)
         self._subscribers.clear()
 
-    def _emit(self, notebook_id: str, event_type: str, payload: dict[str, Any]) -> dict[str, Any]:
-        ev = self.store.append_event(notebook_id, event_type, payload)
+    def _emit(self, notebook_id: str, event_type: str, payload: dict[str, Any]) -> dict[str, Any] | None:
+        if notebook_id in self._deleted_ids:
+            return None
+        try:
+            ev = self.store.append_event(notebook_id, event_type, payload)
+        except sqlite3.IntegrityError:
+            return None
         for q in list(self._subscribers.get(notebook_id, ())):
             q.put_nowait(ev)
         return ev
@@ -322,10 +329,25 @@ class PaperLabOrchestrator:
         return nb
 
     def cancel_notebook(self, notebook_id: str) -> None:
+        self._deleted_ids.add(notebook_id)
         task = self._tasks.pop(notebook_id, None)
         if task and not task.done():
             task.cancel()
         self._close_stream(notebook_id)
+
+    async def cancel_notebook_async(self, notebook_id: str) -> None:
+        self._deleted_ids.add(notebook_id)
+        task = self._tasks.pop(notebook_id, None)
+        if task and not task.done():
+            task.cancel()
+            try:
+                await asyncio.wait_for(asyncio.gather(task, return_exceptions=True), timeout=5.0)
+            except asyncio.TimeoutError:
+                pass
+        self._close_stream(notebook_id)
+
+    def clear_deleted_flag(self, notebook_id: str) -> None:
+        self._deleted_ids.discard(notebook_id)
 
     async def subscribe(self, notebook_id: str, after_seq: int = 0) -> AsyncIterator[dict[str, Any]]:
         queue: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue()
@@ -820,6 +842,7 @@ class PaperLabOrchestrator:
         traceparent: str | None = None,
     ) -> None:
         async with self._sem:
+            resolved_title = False
             try:
                 self.store.update_notebook(notebook_id, status="running", last_error=None)
                 self._emit(
@@ -829,6 +852,7 @@ class PaperLabOrchestrator:
                 )
 
                 paper = await self._fetch_paper(arxiv_id_or_query, traceparent=traceparent)
+                resolved_title = True
                 self.store.update_notebook(
                     notebook_id,
                     arxiv_id=paper.get("arxiv_id", ""),
@@ -1057,7 +1081,11 @@ class PaperLabOrchestrator:
                         baseline_run = saved_run
                         break
 
-                final_passed = bool(last_outcome and last_outcome.tests_passed)
+                final_passed = bool(
+                    last_outcome
+                    and last_outcome.tests_passed
+                    and (last_outcome.bench_exit_code == 0 or not benchmark_py)
+                )
                 self.store.update_notebook(
                     notebook_id,
                     status="completed",
@@ -1077,17 +1105,24 @@ class PaperLabOrchestrator:
                     },
                 )
             except asyncio.CancelledError:
-                self.store.update_notebook(
-                    notebook_id,
-                    status="failed",
-                    last_error={"code": "cancelled", "detail": "Notebook run was cancelled", "status": 499},
-                )
-                self._emit(notebook_id, "error", {"code": "cancelled", "detail": "Notebook run was cancelled"})
+                if notebook_id not in self._deleted_ids and self.store.get_notebook(notebook_id) is not None:
+                    cancel_fields: dict[str, Any] = {
+                        "status": "failed",
+                        "last_error": {"code": "cancelled", "detail": "Notebook run was cancelled", "status": 499},
+                    }
+                    if not resolved_title:
+                        cancel_fields["title"] = f"{arxiv_id_or_query} (failed)"
+                    self.store.update_notebook(notebook_id, **cancel_fields)
+                    self._emit(notebook_id, "error", {"code": "cancelled", "detail": "Notebook run was cancelled"})
                 raise
             except B3IQError as exc:
                 err_dict = exc.to_dict()
-                self.store.update_notebook(notebook_id, status="failed", last_error=err_dict)
-                self._emit(notebook_id, "error", err_dict)
+                if notebook_id not in self._deleted_ids and self.store.get_notebook(notebook_id) is not None:
+                    fail_fields: dict[str, Any] = {"status": "failed", "last_error": err_dict}
+                    if not resolved_title:
+                        fail_fields["title"] = f"{arxiv_id_or_query} (failed)"
+                    self.store.update_notebook(notebook_id, **fail_fields)
+                    self._emit(notebook_id, "error", err_dict)
             except Exception as exc:
                 err_dict = {
                     "status": 500,
@@ -1095,8 +1130,12 @@ class PaperLabOrchestrator:
                     "detail": str(exc),
                     "endpoint": "orchestrator",
                 }
-                self.store.update_notebook(notebook_id, status="failed", last_error=err_dict)
-                self._emit(notebook_id, "error", err_dict)
+                if notebook_id not in self._deleted_ids and self.store.get_notebook(notebook_id) is not None:
+                    fail_fields = {"status": "failed", "last_error": err_dict}
+                    if not resolved_title:
+                        fail_fields["title"] = f"{arxiv_id_or_query} (failed)"
+                    self.store.update_notebook(notebook_id, **fail_fields)
+                    self._emit(notebook_id, "error", err_dict)
             finally:
                 self._close_stream(notebook_id)
 
@@ -1109,82 +1148,83 @@ class PaperLabOrchestrator:
         run_tests: bool | None = None,
         traceparent: str | None = None,
     ) -> dict[str, Any]:
-        nb = self.store.get_notebook(notebook_id)
-        if not nb:
-            raise KeyError(notebook_id)
+        async with self._sem:
+            nb = self.store.get_notebook(notebook_id)
+            if not nb:
+                raise KeyError(notebook_id)
 
-        merged_params = normalize_params(params, nb["default_params"], nb["param_schema"])
-        algo_code = code_override if (code_override is not None and code_override.strip()) else nb["algorithm_py"]
-        has_override = bool(code_override is not None and code_override.strip() and code_override != nb["algorithm_py"])
-        should_test = bool(run_tests) if run_tests is not None else has_override
+            merged_params = normalize_params(params, nb["default_params"], nb["param_schema"])
+            algo_code = code_override if (code_override is not None and code_override.strip()) else nb["algorithm_py"]
+            has_override = bool(code_override is not None and code_override.strip() and code_override != nb["algorithm_py"])
+            should_test = bool(run_tests) if run_tests is not None else has_override
 
-        outcome = await self._execute_in_sandbox(
-            notebook_id=notebook_id,
-            algorithm_py=algo_code,
-            test_algorithm_py=nb["test_algorithm_py"],
-            benchmark_py=nb["benchmark_py"],
-            params=merged_params,
-            run_tests=should_test,
-            run_benchmark=True,
-            traceparent=traceparent,
-        )
-
-        baseline_run = self.store.get_run(nb["baseline_run_id"]) if nb.get("baseline_run_id") else None
-        baseline_metrics = baseline_run["metrics"] if baseline_run else {}
-        metrics = (
-            outcome.benchmark_data.get("metrics")
-            if isinstance(outcome.benchmark_data.get("metrics"), dict)
-            else {}
-        )
-        series = (
-            outcome.benchmark_data.get("series")
-            if isinstance(outcome.benchmark_data.get("series"), list)
-            else []
-        )
-        diff = compute_metric_diff(baseline_metrics, metrics)
-        svg_chart = (
-            self._build_svg(
-                outcome.benchmark_data,
-                fallback_title=nb.get("title") or "Benchmark Re-run",
-                baseline_metrics=baseline_metrics,
+            outcome = await self._execute_in_sandbox(
+                notebook_id=notebook_id,
+                algorithm_py=algo_code,
+                test_algorithm_py=nb["test_algorithm_py"],
+                benchmark_py=nb["benchmark_py"],
+                params=merged_params,
+                run_tests=should_test,
+                run_benchmark=True,
+                traceparent=traceparent,
             )
-            if outcome.bench_exit_code == 0
-            else ""
-        )
 
-        run_id = _new_id("run")
-        saved = self.store.add_run(
-            run_id=run_id,
-            notebook_id=notebook_id,
-            kind="rerun",
-            attempt=0,
-            params=merged_params,
-            code_override=has_override,
-            tests_passed=outcome.tests_passed if should_test else nb["tests_passed"],
-            test_summary=outcome.test_summary,
-            metrics=metrics,
-            series=series,
-            chart_meta={
-                "chart_title": outcome.benchmark_data.get("chart_title", ""),
-                "x_label": outcome.benchmark_data.get("x_label", ""),
-                "y_label": outcome.benchmark_data.get("y_label", ""),
-                "comparison": outcome.benchmark_data.get("comparison", []),
-                "baseline_label": outcome.benchmark_data.get("baseline_label", ""),
-                "method_label": outcome.benchmark_data.get("method_label", ""),
-            },
-            diff=diff,
-            svg_chart=svg_chart,
-            stdout=outcome.stdout,
-            stderr=outcome.stderr,
-            exit_code=outcome.bench_exit_code if outcome.bench_exit_code is not None else outcome.test_exit_code,
-            sandbox_id=outcome.sandbox_id,
-            sandbox_create_ms=outcome.sandbox_create_ms,
-            sandbox_exec_ms=outcome.sandbox_exec_ms,
-            sandbox_total_ms=outcome.sandbox_total_ms,
-        )
-        return {
-            "run": saved,
-            "baseline_run": baseline_run,
-            "diff": diff,
-            "sandbox_ms": saved["sandbox_total_ms"],
-        }
+            baseline_run = self.store.get_run(nb["baseline_run_id"]) if nb.get("baseline_run_id") else None
+            baseline_metrics = baseline_run["metrics"] if baseline_run else {}
+            metrics = (
+                outcome.benchmark_data.get("metrics")
+                if isinstance(outcome.benchmark_data.get("metrics"), dict)
+                else {}
+            )
+            series = (
+                outcome.benchmark_data.get("series")
+                if isinstance(outcome.benchmark_data.get("series"), list)
+                else []
+            )
+            diff = compute_metric_diff(baseline_metrics, metrics)
+            svg_chart = (
+                self._build_svg(
+                    outcome.benchmark_data,
+                    fallback_title=nb.get("title") or "Benchmark Re-run",
+                    baseline_metrics=baseline_metrics,
+                )
+                if outcome.bench_exit_code == 0
+                else ""
+            )
+
+            run_id = _new_id("run")
+            saved = self.store.add_run(
+                run_id=run_id,
+                notebook_id=notebook_id,
+                kind="rerun",
+                attempt=0,
+                params=merged_params,
+                code_override=has_override,
+                tests_passed=outcome.tests_passed if should_test else nb["tests_passed"],
+                test_summary=outcome.test_summary,
+                metrics=metrics,
+                series=series,
+                chart_meta={
+                    "chart_title": outcome.benchmark_data.get("chart_title", ""),
+                    "x_label": outcome.benchmark_data.get("x_label", ""),
+                    "y_label": outcome.benchmark_data.get("y_label", ""),
+                    "comparison": outcome.benchmark_data.get("comparison", []),
+                    "baseline_label": outcome.benchmark_data.get("baseline_label", ""),
+                    "method_label": outcome.benchmark_data.get("method_label", ""),
+                },
+                diff=diff,
+                svg_chart=svg_chart,
+                stdout=outcome.stdout,
+                stderr=outcome.stderr,
+                exit_code=outcome.bench_exit_code if outcome.bench_exit_code is not None else outcome.test_exit_code,
+                sandbox_id=outcome.sandbox_id,
+                sandbox_create_ms=outcome.sandbox_create_ms,
+                sandbox_exec_ms=outcome.sandbox_exec_ms,
+                sandbox_total_ms=outcome.sandbox_total_ms,
+            )
+            return {
+                "run": saved,
+                "baseline_run": baseline_run,
+                "diff": diff,
+                "sandbox_ms": saved["sandbox_total_ms"],
+            }
