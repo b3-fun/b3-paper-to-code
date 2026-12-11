@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("b3-p2c-color-scheme");
+        var meta = document.querySelector('meta[name="color-scheme"]');
+        if (saved === "light" || saved === "dark") {
+          meta.content = saved;
+          document.documentElement.dataset.theme = saved;
+        } else {
+          meta.content = "dark light";
+          document.documentElement.dataset.theme = window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+        }
+      } catch (_e) {
+        document.documentElement.dataset.theme = "dark";
+      }
+    })();
+  </script>
+  <title>Paper to Code — B3IQ Reproducible Benchmark Studio</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar Rail -->
+    <aside class="sidebar" id="sidebar" aria-label="Notebook history">
+      <div class="sidebar-header">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">B3</span>
+          <div class="brand-text">
+            <span class="brand-title">PAPER TO CODE</span>
+            <span class="brand-sub mono">arXiv // Firecracker Lab</span>
+          </div>
+        </div>
+        <button type="button" class="icon-btn" id="theme-toggle" aria-label="Toggle color theme" title="Toggle light/dark theme">
+          <span class="theme-icon-dark" aria-hidden="true">&#9790;</span>
+          <span class="theme-icon-light" aria-hidden="true">&#9728;</span>
+        </button>
+      </div>
+
+      <div class="sidebar-actions">
+        <button type="button" class="btn btn-primary btn-full" id="new-notebook-btn">
+          <span aria-hidden="true">+</span> New Paper Reproduction
+        </button>
+      </div>
+
+      <div class="sidebar-meta">
+        <span class="status-pill mono" id="auth-pill" title="B3IQ runtime status">connecting...</span>
+        <span class="meta-chip mono" id="egress-pill" title="Sandbox network policy">egress: deny</span>
+      </div>
+
+      <div class="sidebar-section-label">
+        <span>Notebooks</span>
+        <span class="mono" id="notebook-count">0</span>
+      </div>
+      <nav class="notebook-list" id="notebook-list" aria-label="Saved paper notebooks">
+        <div class="empty-rail">No notebooks yet. Pick a classic paper or enter any arXiv ID.</div>
+      </nav>
+
+      <div class="sidebar-footer mono">
+        <span>Zero external keys</span>
+        <span>SQLite WAL</span>
+      </div>
+    </aside>
+
+    <!-- Mobile Backdrop -->
+    <div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
+
+    <!-- Main Workbench -->
+    <main class="main-area" id="main-area">
+      <!-- Top Command Header -->
+      <header class="topbar">
+        <button type="button" class="icon-btn mobile-only" id="sidebar-toggle" aria-label="Toggle notebooks sidebar" aria-expanded="false">
+          &#9776;
+        </button>
+        <form class="search-form" id="paper-form" autocomplete="off">
+          <label for="paper-input" class="visually-hidden">arXiv paper ID or topic search</label>
+          <div class="search-input-wrap">
+            <span class="search-prefix mono" aria-hidden="true">arXiv://</span>
+            <input
+              type="text"
+              id="paper-input"
+              name="query"
+              placeholder="Enter arXiv ID (1706.03762, 2305.14314) or topic search..."
+              spellcheck="false"
+              required
+            >
+            <kbd class="kbd-hint mono" aria-hidden="true">/</kbd>
+          </div>
+          <label class="repair-select-wrap mono" title="Maximum automatic self-repair loops if unit tests fail">
+            <span>Repairs</span>
+            <select id="repair-attempts" aria-label="Maximum repair attempts">
+              <option value="0">0</option>
+              <option value="1">1</option>
+              <option value="2" selected>2</option>
+              <option value="3">3</option>
+            </select>
+          </label>
+          <button type="button" class="btn btn-secondary" id="search-arxiv-btn">Search arXiv</button>
+          <button type="submit" class="btn btn-primary" id="reproduce-btn">Reproduce</button>
+        </form>
+      </header>
+
+      <!-- Live Search Results Tray -->
+      <section class="search-tray" id="search-tray" hidden aria-label="arXiv search results">
+        <div class="search-tray-head">
+          <span class="mono" id="search-tray-title">Search results</span>
+          <button type="button" class="icon-btn" id="close-search-tray" aria-label="Close search results">&times;</button>
+        </div>
+        <div class="search-results-grid" id="search-results-grid"></div>
+      </section>
+
+      <!-- Error / Notice Toast -->
+      <div class="alert-banner" id="alert-banner" role="alert" hidden>
+        <span class="alert-code mono" id="alert-code">ERROR</span>
+        <span class="alert-text" id="alert-text"></span>
+        <button type="button" class="icon-btn" id="dismiss-alert" aria-label="Dismiss error">&times;</button>
+      </div>
+
+      <!-- Scrollable Workbench Content -->
+      <div class="workspace-scroll" id="workspace-scroll">
+        <!-- Empty / Welcome Landing State -->
+        <section class="welcome-view" id="welcome-view">
+          <div class="welcome-card">
+            <div class="welcome-eyebrow mono">B3IQ // ZERO-KEY REPRODUCIBLE RESEARCH LAB</div>
+            <h1>Turn any arXiv paper into verified, tweakable Python benchmarks.</h1>
+            <p class="welcome-desc">
+              Pulls papers directly from <code class="mono">io.b3os/arxiv</code> and background concepts from
+              <code class="mono">io.b3os/wikipedia</code>, synthesizes runnable code and unit tests via
+              <code class="mono">b3iq/default</code>, self-repairs inside an isolated Firecracker
+              <code class="mono">code-interpreter</code> sandbox (<code class="mono">egress: deny</code>),
+              and lets you sweep hyperparameters live.
+            </p>
+            <div class="quickpicks-header mono">CLASSIC PAPERS — CLICK TO REPRODUCE</div>
+            <div class="quickpicks-grid" id="quickpicks-grid"></div>
+            <div class="pipeline-legend">
+              <div class="legend-item">
+                <span class="legend-step mono">01</span>
+                <div>
+                  <strong>Fetch &amp; Ground</strong>
+                  <span>Atom XML metadata + Wikipedia concept definitions</span>
+                </div>
+              </div>
+              <div class="legend-item">
+                <span class="legend-step mono">02</span>
+                <div>
+                  <strong>Synthesize &amp; Self-Repair</strong>
+                  <span>Algorithm, unittest suite &amp; benchmark verified in Firecracker</span>
+                </div>
+              </div>
+              <div class="legend-item">
+                <span class="legend-step mono">03</span>
+                <div>
+                  <strong>Tweak in 50 ms Sandboxes</strong>
+                  <span>Interactive sliders + baseline delta diffs persisted in SQLite</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Active Notebook Workbench -->
+        <section class="notebook-view" id="notebook-view" hidden>
+          <!-- Notebook Header -->
+          <div class="nb-header">
+            <div class="nb-header-main">
+              <div class="nb-badges">
+                <span class="badge mono" id="nb-arxiv-id">arXiv</span>
+                <span class="badge" id="nb-status-badge">RUNNING</span>
+                <span class="badge mono" id="nb-repair-badge" hidden>REPAIRED</span>
+                <span class="nb-date mono" id="nb-published"></span>
+              </div>
+              <h1 class="nb-title" id="nb-title">Loading paper...</h1>
+              <div class="nb-authors" id="nb-authors"></div>
+              <div class="nb-categories" id="nb-categories"></div>
+            </div>
+            <div class="nb-header-actions">
+              <a class="btn btn-secondary btn-sm" id="nb-abs-link" href="#" target="_blank" rel="noopener noreferrer" hidden>arXiv Abstract</a>
+              <a class="btn btn-secondary btn-sm" id="nb-pdf-link" href="#" target="_blank" rel="noopener noreferrer" hidden>PDF</a>
+              <a class="btn btn-secondary btn-sm" id="nb-export-py" href="#" download>Export .py</a>
+              <a class="btn btn-secondary btn-sm" id="nb-export-json" href="#" download>Export JSON</a>
+              <button type="button" class="btn btn-danger-ghost btn-sm" id="nb-delete-btn" title="Delete notebook">Delete</button>
+            </div>
+          </div>
+
+          <!-- Live Pipeline Stepper -->
+          <section class="timeline-card" id="timeline-card" aria-label="Reproduction pipeline status">
+            <div class="timeline-head">
+              <div class="timeline-status-line">
+                <span class="pulse-dot" id="timeline-dot" aria-hidden="true"></span>
+                <span class="mono" id="timeline-summary">Initializing pipeline...</span>
+              </div>
+              <button type="button" class="btn btn-ghost btn-sm mono" id="toggle-trace-btn" aria-expanded="false">
+                Trace log
+              </button>
+            </div>
+            <ol class="stepper" id="pipeline-stepper">
+              <li class="step" data-stage="arxiv"><span class="step-idx mono">1</span><span>arXiv Fetch</span></li>
+              <li class="step" data-stage="wikipedia"><span class="step-idx mono">2</span><span>Wikipedia</span></li>
+              <li class="step" data-stage="synthesis"><span class="step-idx mono">3</span><span>Synthesize</span></li>
+              <li class="step" data-stage="sandbox"><span class="step-idx mono">4</span><span>Sandbox Verify</span></li>
+              <li class="step" data-stage="benchmark"><span class="step-idx mono">5</span><span>Benchmark</span></li>
+            </ol>
+            <div class="trace-drawer" id="trace-drawer" hidden>
+              <div class="trace-log mono" id="trace-log"></div>
+            </div>
+          </section>
+
+          <!-- Top Split Grid: Paper Brief & Equations | Hyperparameter Sandbox Runner -->
+          <div class="split-grid">
+            <!-- Left: Paper Brief, Equations, Wikipedia Background -->
+            <section class="panel" aria-label="Paper summary and equations">
+              <div class="panel-head">
+                <h2>Paper Brief &amp; Equations</h2>
+                <span class="panel-meta mono" id="eq-count">0 equations</span>
+              </div>
+              <div class="panel-body">
+                <div class="prose" id="nb-summary"></div>
+                <div class="equations-list" id="nb-equations"></div>
+                <div class="wiki-section" id="nb-wiki-section" hidden>
+                  <div class="sub-label mono">WIKIPEDIA CONCEPT CONTEXT</div>
+                  <div class="wiki-list" id="nb-wiki-list"></div>
+                </div>
+              </div>
+            </section>
+
+            <!-- Right: Interactive Hyperparameter Studio & 50ms Sandbox Re-runner -->
+            <section class="panel" aria-label="Hyperparameter controls and sandbox re-run">
+              <div class="panel-head">
+                <h2>Hyperparameter Studio</h2>
+                <div class="panel-head-controls">
+                  <button type="button" class="btn btn-ghost btn-sm mono" id="toggle-json-params">Raw JSON</button>
+                  <button type="button" class="btn btn-ghost btn-sm mono" id="reset-params-btn">Reset</button>
+                </div>
+              </div>
+              <div class="panel-body">
+                <div class="params-controls" id="params-sliders"></div>
+                <div class="params-json-wrap" id="params-json-wrap" hidden>
+                  <label for="params-json-input" class="sub-label mono">PARAMETERS JSON</label>
+                  <textarea id="params-json-input" class="mono code-textarea" rows="6" spellcheck="false"></textarea>
+                </div>
+
+                <label class="checkbox-row">
+                  <input type="checkbox" id="override-code-toggle">
+                  <span>Include inline edits from <code class="mono">algorithm.py</code> tab &amp; re-run unit tests</span>
+                </label>
+
+                <div class="rerun-bar">
+                  <button type="button" class="btn btn-primary btn-rerun" id="rerun-btn" disabled>
+                    <span id="rerun-btn-label">Re-run in 50 ms Sandbox</span>
+                    <kbd class="kbd-inline mono" aria-hidden="true">&#8984;&#9166;</kbd>
+                  </button>
+                  <div class="sandbox-telemetry mono" id="sandbox-telemetry">
+                    <span>Ready</span>
+                  </div>
+                </div>
+
+                <!-- Latest Metric Strip with Delta vs Baseline -->
+                <div class="metrics-strip" id="metrics-strip" aria-label="Empirical metrics"></div>
+              </div>
+            </section>
+          </div>
+
+          <!-- Empirical Benchmark Chart & Run Comparison Table -->
+          <section class="panel" aria-label="Empirical benchmark visualization and runs">
+            <div class="panel-head">
+              <div>
+                <h2>Empirical Benchmark Plot</h2>
+                <span class="panel-sub mono" id="active-run-caption">Baseline run</span>
+              </div>
+              <div class="panel-head-controls">
+                <span class="mono panel-meta" id="chart-timing-pill"></span>
+                <button type="button" class="btn btn-secondary btn-sm mono" id="download-svg-btn" disabled>Download .svg</button>
+              </div>
+            </div>
+            <div class="panel-body">
+              <div class="chart-frame" id="chart-frame">
+                <div class="chart-placeholder mono">Waiting for sandbox benchmark output...</div>
+              </div>
+
+              <div class="runs-section">
+                <div class="sub-label-row">
+                  <span class="sub-label mono" id="runs-table-caption">EXPERIMENT RUN HISTORY &amp; BASELINE DIFF</span>
+                  <span class="mono panel-meta" id="runs-count-label">0 runs</span>
+                </div>
+                <div tabindex="0" role="region" aria-labelledby="runs-table-caption" class="table-wrapper">
+                  <table class="runs-table" id="runs-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Run</th>
+                        <th scope="col">Kind</th>
+                        <th scope="col">Parameters</th>
+                        <th scope="col">Metrics</th>
+                        <th scope="col">Delta vs Baseline</th>
+                        <th scope="col">Sandbox ms</th>
+                        <th scope="col">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody id="runs-tbody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Tabbed Code & Output Inspector -->
+          <section class="panel" aria-label="Generated code and sandbox logs">
+            <div class="panel-head code-panel-head">
+              <div class="tablist" role="tablist" aria-label="Code and output files" id="code-tablist">
+                <button type="button" role="tab" id="tab-algorithm" aria-selected="true" data-panel="panel-algorithm">algorithm.py</button>
+                <button type="button" role="tab" id="tab-tests" aria-selected="false" data-panel="panel-tests">test_algorithm.py</button>
+                <button type="button" role="tab" id="tab-benchmark" aria-selected="false" data-panel="panel-benchmark">benchmark.py</button>
+                <button type="button" role="tab" id="tab-output" aria-selected="false" data-panel="panel-output">stdout / stderr</button>
+                <button type="button" role="tab" id="tab-events" aria-selected="false" data-panel="panel-events">Events</button>
+              </div>
+              <div class="panel-head-controls">
+                <button type="button" class="btn btn-ghost btn-sm mono" id="toggle-edit-algo">Edit code</button>
+                <button type="button" class="btn btn-secondary btn-sm mono" id="copy-code-btn">Copy</button>
+              </div>
+            </div>
+            <div class="code-panels">
+              <div role="tabpanel" id="panel-algorithm" aria-labelledby="tab-algorithm" tabindex="0">
+                <div class="panel-inner">
+                  <div class="code-viewer mono" id="code-algorithm"></div>
+                  <textarea class="code-editor mono" id="editor-algorithm" spellcheck="false" hidden aria-label="Edit algorithm.py"></textarea>
+                </div>
+              </div>
+              <div role="tabpanel" id="panel-tests" aria-labelledby="tab-tests" hidden="until-found">
+                <div class="panel-inner">
+                  <div class="code-viewer mono" id="code-tests"></div>
+                </div>
+              </div>
+              <div role="tabpanel" id="panel-benchmark" aria-labelledby="tab-benchmark" hidden="until-found">
+                <div class="panel-inner">
+                  <div class="code-viewer mono" id="code-benchmark"></div>
+                </div>
+              </div>
+              <div role="tabpanel" id="panel-output" aria-labelledby="tab-output" hidden="until-found">
+                <div class="panel-inner">
+                  <div class="output-split">
+                    <div>
+                      <div class="sub-label mono">STDOUT</div>
+                      <pre class="terminal-box mono" id="run-stdout">(empty)</pre>
+                    </div>
+                    <div>
+                      <div class="sub-label mono">STDERR</div>
+                      <pre class="terminal-box terminal-err mono" id="run-stderr">(empty)</pre>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div role="tabpanel" id="panel-events" aria-labelledby="tab-events" hidden="until-found">
+                <div class="panel-inner">
+                  <div class="events-table mono" id="events-list"></div>
+                </div>
+              </div>
+            </div>
+          </section>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>
