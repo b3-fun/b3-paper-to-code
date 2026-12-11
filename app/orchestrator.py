@@ -477,7 +477,7 @@ class PaperLabOrchestrator:
                 {"role": "user", "content": user_prompt},
             ],
             temperature=0.15,
-            max_tokens=4096,
+            max_tokens=8192,
             traceparent=traceparent,
         )
         try:
@@ -490,11 +490,11 @@ class PaperLabOrchestrator:
                     {"role": "assistant", "content": resp["content"][:3000]},
                     {
                         "role": "user",
-                        "content": "Return ONLY a single valid JSON object matching the schema with properly escaped strings.",
+                        "content": "Return ONLY a single valid, compact JSON object matching the schema with properly escaped strings.",
                     },
                 ],
                 temperature=0.0,
-                max_tokens=4096,
+                max_tokens=8192,
                 traceparent=traceparent,
             )
             data = _extract_json_object(retry["content"])
@@ -539,7 +539,7 @@ class PaperLabOrchestrator:
             f"=== algorithm.py ===\n{algorithm_py}\n\n"
             f"=== test_algorithm.py ===\n{test_algorithm_py}\n\n"
             f"=== benchmark.py ===\n{benchmark_py}\n\n"
-            "Fix the bug and return the complete corrected JSON object."
+            "Fix the bug and return a compact JSON object with 'diagnosis' and ONLY the modified file key(s) among 'algorithm_py', 'test_algorithm_py', 'benchmark_py' (omit unchanged files)."
         )
         resp = await self.client.chat_completion(
             [
@@ -547,10 +547,26 @@ class PaperLabOrchestrator:
                 {"role": "user", "content": user_prompt},
             ],
             temperature=0.1,
-            max_tokens=4096,
+            max_tokens=8192,
             traceparent=traceparent,
         )
-        data = _extract_json_object(resp["content"])
+        try:
+            data = _extract_json_object(resp["content"])
+        except ValueError:
+            retry = await self.client.chat_completion(
+                [
+                    {"role": "system", "content": _REPAIR_SYSTEM},
+                    {"role": "user", "content": user_prompt},
+                    {
+                        "role": "user",
+                        "content": "Return ONLY a single valid, minimal JSON object containing 'diagnosis' and the single fixed file key.",
+                    },
+                ],
+                temperature=0.0,
+                max_tokens=8192,
+                traceparent=traceparent,
+            )
+            data = _extract_json_object(retry["content"])
         return {
             "diagnosis": str(data.get("diagnosis") or "Patched failing implementation"),
             "algorithm_py": str(data.get("algorithm_py") or algorithm_py),
