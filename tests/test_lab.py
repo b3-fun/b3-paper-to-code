@@ -403,10 +403,16 @@ def test_healthz_static_assets_and_cache_control(tmp_path: Path) -> None:
         assert "fonts.googleapis.com" not in html.text
         assert "no-cache" in html.headers["cache-control"]
 
-        for asset in ("/styles.css", "/app.js", "/favicon.svg"):
+        for asset in ("/b3iq-ui.css", "/styles.css", "/app.js", "/favicon.svg"):
             ar = tc.get(asset)
             assert ar.status_code == 200
             assert "no-cache" in ar.headers["cache-control"]
+
+        for font_asset in ("/manrope.woff2", "/geist-mono.woff2"):
+            fr = tc.get(font_asset)
+            assert fr.status_code == 200
+            assert fr.headers["content-type"].startswith("font/woff2")
+            assert len(fr.content) > 1000
 
 
 def test_papers_search_and_full_self_repair_pipeline_and_rerun(tmp_path: Path) -> None:

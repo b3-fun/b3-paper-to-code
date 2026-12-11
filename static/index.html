@@ -17,14 +17,14 @@
       }
     })();
   </script>
-  <title>Paper to Code — B3IQ Reproducible Benchmark Studio</title>
+  <title>Paper to Code — B3IQ</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./b3iq-ui.css">
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
   <div class="app-shell">
-    <!-- Sidebar Rail -->
+    <!-- Seamless Sidebar Rail -->
     <aside class="sidebar" id="sidebar" aria-label="Notebook history">
       <div class="sidebar-header">
         <div class="brand">
@@ -38,37 +38,40 @@
           </span>
           <div class="brand-text">
             <span class="brand-title">Paper to Code</span>
-            <span class="brand-sub">arXiv · Firecracker Lab</span>
+            <span class="brand-sub">Benchmark studio</span>
           </div>
         </div>
-        <button type="button" class="icon-btn" id="theme-toggle" aria-label="Toggle color theme" title="Toggle light/dark theme">
-          <span class="theme-icon-dark" aria-hidden="true">&#9790;</span>
-          <span class="theme-icon-light" aria-hidden="true">&#9728;</span>
+        <button type="button" class="b3-btn b3-btn-raised" data-icon data-size="sm" id="theme-toggle" aria-label="Toggle color theme" title="Toggle light/dark theme">
+          <svg class="theme-icon-dark" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+          </svg>
+          <svg class="theme-icon-light" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
+          </svg>
         </button>
       </div>
 
       <div class="sidebar-actions">
-        <button type="button" class="btn btn-primary btn-full" id="new-notebook-btn">
-          <span aria-hidden="true">+</span> New Paper Reproduction
+        <button type="button" class="b3-btn b3-btn-raised btn-full" id="new-notebook-btn">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 5v14"/><path d="M5 12h14"/>
+          </svg>
+          <span>New reproduction</span>
         </button>
       </div>
 
-      <div class="sidebar-meta">
-        <span class="status-pill mono" id="auth-pill" title="B3IQ runtime status">connecting...</span>
-        <span class="meta-chip mono" id="egress-pill" title="Sandbox network policy">egress: deny</span>
+      <div class="sidebar-section-label">
+        <span class="b3-group-label">Notebooks</span>
+        <span class="b3-group-label tabular-nums" id="notebook-count">0</span>
       </div>
 
-      <div class="sidebar-section-label">
-        <span>Notebooks</span>
-        <span class="mono" id="notebook-count">0</span>
-      </div>
       <nav class="notebook-list" id="notebook-list" aria-label="Saved paper notebooks">
         <div class="empty-rail">No notebooks yet. Pick a classic paper or enter any arXiv ID.</div>
       </nav>
 
-      <div class="sidebar-footer mono">
-        <span>Zero external keys</span>
-        <span>SQLite WAL</span>
+      <div class="sidebar-footer" id="sidebar-connection">
+        <span class="b3-live-dot" id="conn-dot" aria-hidden="true"></span>
+        <span class="conn-label" id="auth-pill">Connecting...</span>
       </div>
     </aside>
 
@@ -79,25 +82,29 @@
     <main class="main-area" id="main-area">
       <!-- Top Command Header -->
       <header class="topbar">
-        <button type="button" class="icon-btn mobile-only" id="sidebar-toggle" aria-label="Toggle notebooks sidebar" aria-expanded="false">
-          &#9776;
+        <button type="button" class="b3-btn b3-btn-raised mobile-only" data-icon data-size="sm" id="sidebar-toggle" aria-label="Toggle notebooks sidebar" aria-expanded="false">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="18" y2="18"/>
+          </svg>
         </button>
         <form class="search-form" id="paper-form" autocomplete="off">
           <label for="paper-input" class="visually-hidden">arXiv paper ID or topic search</label>
-          <div class="search-input-wrap">
-            <span class="search-prefix mono" aria-hidden="true">arXiv://</span>
+          <div class="search-input-wrap b3-sunken">
+            <svg class="search-lead-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+            </svg>
             <input
               type="text"
               id="paper-input"
               name="query"
-              placeholder="arXiv ID (1706.03762, 2305.14314) or topic search..."
+              placeholder="arXiv ID (1706.03762, 2106.09685) or topic search..."
               spellcheck="false"
               required
             >
             <kbd class="kbd-hint mono" aria-hidden="true">/</kbd>
           </div>
-          <label class="repair-select-wrap mono" title="Maximum automatic self-repair loops if unit tests fail">
-            <span>Repairs</span>
+          <label class="repair-select-wrap" title="Maximum automatic self-repair loops if unit tests fail">
+            <span>Auto-repair</span>
             <select id="repair-attempts" aria-label="Maximum repair attempts">
               <option value="0">0</option>
               <option value="1">1</option>
@@ -105,147 +112,315 @@
               <option value="3">3</option>
             </select>
           </label>
-          <button type="button" class="btn btn-secondary" id="search-arxiv-btn">Search arXiv</button>
-          <button type="submit" class="btn btn-primary" id="reproduce-btn">Reproduce</button>
+          <button type="button" class="b3-btn b3-btn-raised" id="search-arxiv-btn">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+            </svg>
+            <span id="search-arxiv-label">Search arXiv</span>
+          </button>
+          <button type="submit" class="b3-btn b3-btn-brand" id="reproduce-btn">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="6 3 20 12 6 21 6 3"/>
+            </svg>
+            <span>Reproduce</span>
+          </button>
         </form>
       </header>
 
       <!-- Live Search Results Tray -->
       <section class="search-tray" id="search-tray" hidden aria-label="arXiv search results">
         <div class="search-tray-head">
-          <span class="mono" id="search-tray-title">Search results</span>
-          <button type="button" class="icon-btn" id="close-search-tray" aria-label="Close search results">&times;</button>
+          <span class="b3-label" id="search-tray-title">Search results</span>
+          <button type="button" class="b3-btn b3-btn-ghost" data-icon data-size="xs" id="close-search-tray" aria-label="Close search results">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
+            </svg>
+          </button>
         </div>
         <div class="search-results-grid" id="search-results-grid"></div>
       </section>
 
-      <!-- Error / Notice Toast -->
+      <!-- Error / Notice Banner -->
       <div class="alert-banner" id="alert-banner" role="alert" hidden>
-        <span class="alert-code mono" id="alert-code">ERROR</span>
+        <span class="b3-pill" data-tone="error" id="alert-code">Error</span>
         <span class="alert-text" id="alert-text"></span>
-        <button type="button" class="icon-btn" id="dismiss-alert" aria-label="Dismiss error">&times;</button>
+        <button type="button" class="b3-btn b3-btn-ghost" data-icon data-size="xs" id="dismiss-alert" aria-label="Dismiss error">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
+          </svg>
+        </button>
       </div>
 
       <!-- Scrollable Workbench Content -->
       <div class="workspace-scroll" id="workspace-scroll">
         <!-- Empty / Welcome Landing State -->
         <section class="welcome-view" id="welcome-view">
-          <div class="welcome-card">
-            <div class="welcome-eyebrow">B3IQ · Zero-key reproducible research lab</div>
-            <h1>Turn any arXiv paper into verified, tweakable Python benchmarks.</h1>
+          <div class="welcome-hero">
+            <h1 class="b3-title">Turn any arXiv paper into verified, tweakable Python benchmarks.</h1>
             <p class="welcome-desc">
-              Pulls papers from <code class="mono">io.b3os/arxiv</code> and concepts from
-              <code class="mono">io.b3os/wikipedia</code>, synthesizes runnable Python + unit tests via
-              <code class="mono">b3os/default</code>, self-repairs inside warm Firecracker
-              <code class="mono">code-interpreter</code> sandboxes (<code class="mono">egress: deny</code>),
-              and plots live parameter sweeps.
+              Fetch paper metadata and core concepts, synthesize runnable Python with unit tests, verify automatically inside isolated Firecracker sandboxes, and sweep hyperparameters live.
             </p>
-            <div class="quickpicks-header mono">CLASSIC PAPERS — CLICK TO REPRODUCE</div>
-            <div class="quickpicks-grid" id="quickpicks-grid"></div>
-            <div class="pipeline-legend">
-              <div class="legend-item">
-                <span class="legend-step mono">01</span>
-                <div>
-                  <strong>Fetch &amp; Ground</strong>
-                  <span>Atom XML metadata + Wikipedia concept definitions</span>
-                </div>
+          </div>
+
+          <section class="b3-card" data-kind="box" aria-label="Classic papers">
+            <div class="b3-panel-head">
+              <div>
+                <h2 class="b3-heading">Classic papers</h2>
+                <span class="b3-label">Select a paper to launch an end-to-end reproduction</span>
               </div>
-              <div class="legend-item">
-                <span class="legend-step mono">02</span>
-                <div>
-                  <strong>Synthesize &amp; Self-Repair</strong>
-                  <span>Algorithm, unittest suite &amp; benchmark verified in Firecracker</span>
-                </div>
-              </div>
-              <div class="legend-item">
-                <span class="legend-step mono">03</span>
-                <div>
-                  <strong>Tweak in 50 ms Sandboxes</strong>
-                  <span>Interactive sliders + baseline delta diffs persisted in SQLite</span>
-                </div>
-              </div>
+            </div>
+            <div class="b3-card-body">
+              <div class="quickpicks-grid" id="quickpicks-grid"></div>
+            </div>
+          </section>
+
+          <div class="b3-strip welcome-steps" aria-label="How it works">
+            <div class="welcome-step-cell">
+              <span class="b3-label">Step 1</span>
+              <strong class="welcome-step-title">Fetch &amp; ground</strong>
+              <span class="welcome-step-desc">Pulls arXiv metadata, abstract, and key concept context automatically.</span>
+            </div>
+            <div class="welcome-step-cell">
+              <span class="b3-label">Step 2</span>
+              <strong class="welcome-step-title">Synthesize &amp; verify</strong>
+              <span class="welcome-step-desc">Generates Python code, unit tests, and auto-repairs failures in Firecracker.</span>
+            </div>
+            <div class="welcome-step-cell">
+              <span class="b3-label">Step 3</span>
+              <strong class="welcome-step-title">Sweep parameters</strong>
+              <span class="welcome-step-desc">Adjust sliders for instant sandbox re-runs and baseline comparisons.</span>
             </div>
           </div>
         </section>
 
         <!-- Active Notebook Workbench -->
         <section class="notebook-view" id="notebook-view" hidden>
-          <!-- Notebook Header -->
-          <div class="nb-header">
-            <div class="nb-header-main">
-              <div class="nb-badges">
-                <span class="badge mono" id="nb-arxiv-id">arXiv</span>
-                <span class="badge" id="nb-status-badge">RUNNING</span>
-                <span class="badge mono" id="nb-repair-badge" hidden>REPAIRED</span>
-                <span class="nb-date mono" id="nb-published"></span>
+          <!-- AppPageHeader: Paper Title, Meta, Actions & Quiet Verified Line -->
+          <header class="nb-page-header">
+            <div class="nb-header-top">
+              <div class="nb-header-main">
+                <div class="nb-meta-row">
+                  <span class="b3-pill" data-tone="quiet" id="nb-arxiv-id">arXiv</span>
+                  <span class="nb-date" id="nb-published"></span>
+                  <div class="nb-categories" id="nb-categories"></div>
+                </div>
+                <h1 class="b3-title nb-title" id="nb-title">Loading paper...</h1>
+                <div class="nb-authors" id="nb-authors"></div>
               </div>
-              <h1 class="nb-title" id="nb-title">Loading paper...</h1>
-              <div class="nb-authors" id="nb-authors"></div>
-              <div class="nb-categories" id="nb-categories"></div>
+              <div class="nb-header-actions">
+                <a class="b3-btn b3-btn-raised" data-size="sm" id="nb-pdf-link" href="#" target="_blank" rel="noopener noreferrer" hidden>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>
+                  </svg>
+                  <span>arXiv PDF</span>
+                </a>
+                <a class="b3-btn b3-btn-raised" data-size="sm" id="nb-export-py" href="#" download>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>
+                  </svg>
+                  <span>Export .py</span>
+                </a>
+                <a class="b3-btn b3-btn-raised" data-size="sm" id="nb-export-json" href="#" download>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1"/><path d="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1"/>
+                  </svg>
+                  <span>JSON</span>
+                </a>
+                <span class="action-divider" aria-hidden="true"></span>
+                <button type="button" class="b3-btn b3-btn-ghost nb-delete-btn" data-size="sm" id="nb-delete-btn" title="Delete notebook">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+                  </svg>
+                  <span>Delete</span>
+                </button>
+              </div>
             </div>
-            <div class="nb-header-actions">
-              <a class="btn btn-secondary btn-sm" id="nb-abs-link" href="#" target="_blank" rel="noopener noreferrer" hidden>arXiv Abstract</a>
-              <a class="btn btn-secondary btn-sm" id="nb-pdf-link" href="#" target="_blank" rel="noopener noreferrer" hidden>PDF</a>
-              <a class="btn btn-secondary btn-sm" id="nb-export-py" href="#" download>Export .py</a>
-              <a class="btn btn-secondary btn-sm" id="nb-export-json" href="#" download>Export JSON</a>
-              <button type="button" class="btn btn-danger-ghost btn-sm" id="nb-delete-btn" title="Delete notebook">Delete</button>
-            </div>
-          </div>
 
-          <!-- Live Pipeline Stepper -->
-          <section class="timeline-card" id="timeline-card" aria-label="Reproduction pipeline status">
-            <div class="timeline-head">
-              <div class="timeline-status-line">
-                <span class="pulse-dot" id="timeline-dot" aria-hidden="true"></span>
-                <span class="mono" id="timeline-summary">Initializing pipeline...</span>
+            <!-- Quiet Verified Status Row (shown when completed, replacing loud 5-box pipeline card) -->
+            <div class="verified-row" id="nb-verified-row" hidden>
+              <div class="verified-left">
+                <span class="verified-icon" id="verified-icon" aria-hidden="true"></span>
+                <span class="verified-text" id="verified-summary">Verified in Firecracker</span>
               </div>
-              <button type="button" class="btn btn-ghost btn-sm mono" id="toggle-trace-btn" aria-expanded="false">
-                Trace log
+              <button type="button" class="b3-btn b3-btn-raised" data-size="xs" id="toggle-trace-btn" aria-expanded="false">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+                </svg>
+                <span>Trace</span>
               </button>
             </div>
-            <ol class="stepper" id="pipeline-stepper">
-              <li class="step" data-stage="arxiv"><span class="step-idx mono">1</span><span>arXiv Fetch</span></li>
-              <li class="step" data-stage="wikipedia"><span class="step-idx mono">2</span><span>Wikipedia</span></li>
-              <li class="step" data-stage="synthesis"><span class="step-idx mono">3</span><span>Synthesize</span></li>
-              <li class="step" data-stage="sandbox"><span class="step-idx mono">4</span><span>Sandbox Verify</span></li>
-              <li class="step" data-stage="benchmark"><span class="step-idx mono">5</span><span>Benchmark</span></li>
-            </ol>
-            <div class="trace-drawer" id="trace-drawer" hidden>
+          </header>
+
+          <!-- Live Pipeline Stepper (visible ONLY while queued / running / failed) -->
+          <section class="b3-card timeline-card" data-kind="box" id="timeline-card" aria-label="Reproduction pipeline status" hidden>
+            <div class="b3-panel-head">
+              <div class="timeline-status-line">
+                <span class="b3-live-dot" id="timeline-dot" aria-hidden="true"></span>
+                <span class="timeline-summary-text" id="timeline-summary">Initializing pipeline...</span>
+              </div>
+              <button type="button" class="b3-btn b3-btn-raised" data-size="xs" id="toggle-trace-live-btn" aria-expanded="false">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+                </svg>
+                <span>Trace</span>
+              </button>
+            </div>
+            <div class="b3-card-body">
+              <ol class="stepper" id="pipeline-stepper">
+                <li class="step" data-stage="arxiv"><span class="step-idx">1</span><span>arXiv fetch</span></li>
+                <li class="step" data-stage="wikipedia"><span class="step-idx">2</span><span>Wikipedia</span></li>
+                <li class="step" data-stage="synthesis"><span class="step-idx">3</span><span>Synthesize</span></li>
+                <li class="step" data-stage="sandbox"><span class="step-idx">4</span><span>Sandbox verify</span></li>
+                <li class="step" data-stage="benchmark"><span class="step-idx">5</span><span>Benchmark</span></li>
+              </ol>
+            </div>
+          </section>
+
+          <!-- Collapsible Trace & Telemetry Drawer (holds raw sandbox IDs, auth/egress & stage events) -->
+          <section class="b3-card trace-drawer-card" data-kind="box" id="trace-drawer" hidden aria-label="Execution trace log">
+            <div class="b3-panel-head">
+              <div class="trace-head-info">
+                <h2 class="b3-heading">Execution trace</h2>
+                <span class="b3-label mono" id="trace-meta-summary"></span>
+              </div>
+              <button type="button" class="b3-btn b3-btn-ghost" data-icon data-size="xs" id="close-trace-btn" aria-label="Close trace">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
+                </svg>
+              </button>
+            </div>
+            <div class="b3-card-body">
               <div class="trace-log mono" id="trace-log"></div>
             </div>
           </section>
 
-          <!-- Top Split Grid: Paper Brief & Equations | Hyperparameter Sandbox Runner -->
+          <!-- Promoted Above-the-Fold 4-Column Unified Benchmark Results Strip -->
+          <section class="b3-strip kpi-strip" id="benchmark-kpi-strip" aria-label="Benchmark results summary">
+            <div class="kpi-cell">
+              <span class="b3-label" id="kpi-1-label">Primary metric</span>
+              <div class="b3-kpi" id="kpi-1-value">—</div>
+              <span class="kpi-sub" id="kpi-1-sub">Waiting for benchmark</span>
+            </div>
+            <div class="kpi-cell">
+              <span class="b3-label" id="kpi-2-label">Secondary metric</span>
+              <div class="b3-kpi" id="kpi-2-value">—</div>
+              <span class="kpi-sub" id="kpi-2-sub">Waiting for benchmark</span>
+            </div>
+            <div class="kpi-cell">
+              <span class="b3-label">Sandbox runtime</span>
+              <div class="b3-kpi" id="kpi-runtime-value">—</div>
+              <span class="kpi-sub" id="kpi-runtime-sub">Isolated Firecracker</span>
+            </div>
+            <div class="kpi-cell">
+              <span class="b3-label">Unit tests</span>
+              <div class="b3-kpi" id="kpi-tests-value">—</div>
+              <span class="kpi-sub" id="kpi-tests-sub">Pending verification</span>
+            </div>
+          </section>
+
+          <!-- Main Above-the-Fold Split Grid: Paper Brief & Code | Hyperparameter Studio -->
           <div class="split-grid">
-            <!-- Left: Paper Brief, Equations, Wikipedia Background -->
-            <section class="panel" aria-label="Paper summary and equations">
-              <div class="panel-head">
-                <h2>Paper Brief &amp; Equations</h2>
-                <span class="panel-meta mono" id="eq-count">0 equations</span>
+            <!-- Left OvCard: Paper Brief & Equations / algorithm.py / benchmark.py -->
+            <section class="b3-card" data-kind="box" aria-label="Paper brief, equations, and source code">
+              <div class="b3-panel-head">
+                <h2 class="b3-heading">Paper brief &amp; equations</h2>
+                <div class="b3-seg" role="tablist" aria-label="Paper brief and source code views" id="brief-tablist">
+                  <button type="button" role="tab" id="tab-brief" aria-selected="true" data-panel="panel-brief">Brief &amp; math</button>
+                  <button type="button" role="tab" id="tab-algorithm" aria-selected="false" data-panel="panel-algorithm">algorithm.py</button>
+                  <button type="button" role="tab" id="tab-benchmark" aria-selected="false" data-panel="panel-benchmark">benchmark.py</button>
+                </div>
               </div>
-              <div class="panel-body">
-                <div class="prose" id="nb-summary"></div>
-                <div class="equations-list" id="nb-equations"></div>
-                <div class="wiki-section" id="nb-wiki-section" hidden>
-                  <div class="sub-label mono">WIKIPEDIA CONCEPT CONTEXT</div>
-                  <div class="wiki-list" id="nb-wiki-list"></div>
+
+              <div class="b3-card-body brief-panels">
+                <!-- Tab 1: Brief & Math -->
+                <div role="tabpanel" id="panel-brief" aria-labelledby="tab-brief" tabindex="0">
+                  <div class="panel-inner-stack">
+                    <div class="prose" id="nb-summary"></div>
+
+                    <div class="equations-block" id="nb-equations-block" hidden>
+                      <div class="section-sub-head">
+                        <span class="b3-group-label">Core equations</span>
+                        <span class="b3-label tabular-nums" id="eq-count">0 equations</span>
+                      </div>
+                      <div class="eq-inset">
+                        <ul class="b3-rows" id="nb-equations"></ul>
+                      </div>
+                    </div>
+
+                    <div class="wiki-section" id="nb-wiki-section" hidden>
+                      <div class="section-sub-head">
+                        <span class="b3-group-label">Concept references</span>
+                      </div>
+                      <div class="wiki-inset">
+                        <ul class="b3-rows" id="nb-wiki-list"></ul>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Tab 2: algorithm.py -->
+                <div role="tabpanel" id="panel-algorithm" aria-labelledby="tab-algorithm" hidden="until-found">
+                  <div class="panel-inner-stack">
+                    <div class="code-inline-bar">
+                      <span class="b3-label">Generated implementation</span>
+                      <div class="panel-head-controls">
+                        <button type="button" class="b3-btn b3-btn-raised" data-size="xs" id="toggle-edit-algo">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>
+                          </svg>
+                          <span id="toggle-edit-algo-label">Edit</span>
+                        </button>
+                        <button type="button" class="b3-btn b3-btn-raised" data-size="xs" id="copy-algo-btn">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
+                          </svg>
+                          <span>Copy</span>
+                        </button>
+                      </div>
+                    </div>
+                    <div class="code-viewer mono" id="code-algorithm"></div>
+                    <textarea class="code-editor mono" id="editor-algorithm" spellcheck="false" hidden aria-label="Edit algorithm.py"></textarea>
+                  </div>
+                </div>
+
+                <!-- Tab 3: benchmark.py -->
+                <div role="tabpanel" id="panel-benchmark" aria-labelledby="tab-benchmark" hidden="until-found">
+                  <div class="panel-inner-stack">
+                    <div class="code-inline-bar">
+                      <span class="b3-label">Parameterized sweep runner</span>
+                      <button type="button" class="b3-btn b3-btn-raised" data-size="xs" id="copy-bench-btn">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
+                        </svg>
+                        <span>Copy</span>
+                      </button>
+                    </div>
+                    <div class="code-viewer mono" id="code-benchmark"></div>
+                  </div>
                 </div>
               </div>
             </section>
 
-            <!-- Right: Interactive Hyperparameter Studio & 50ms Sandbox Re-runner -->
-            <section class="panel" aria-label="Hyperparameter controls and sandbox re-run">
-              <div class="panel-head">
-                <h2>Hyperparameter Studio</h2>
+            <!-- Right OvCard: Interactive Hyperparameter Studio -->
+            <section class="b3-card" data-kind="box" aria-label="Hyperparameter studio and sandbox re-run">
+              <div class="b3-panel-head">
+                <h2 class="b3-heading">Hyperparameter studio</h2>
                 <div class="panel-head-controls">
-                  <button type="button" class="btn btn-ghost btn-sm mono" id="toggle-json-params">Raw JSON</button>
-                  <button type="button" class="btn btn-ghost btn-sm mono" id="reset-params-btn">Reset</button>
+                  <button type="button" class="b3-btn b3-btn-raised" data-size="xs" id="toggle-json-params">Raw JSON</button>
+                  <button type="button" class="b3-btn b3-btn-raised" data-size="xs" id="reset-params-btn">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>
+                    </svg>
+                    <span>Reset</span>
+                  </button>
                 </div>
               </div>
-              <div class="panel-body">
+
+              <div class="b3-card-body studio-body">
                 <div class="params-controls" id="params-sliders"></div>
+
                 <div class="params-json-wrap" id="params-json-wrap" hidden>
-                  <label for="params-json-input" class="sub-label mono">PARAMETERS JSON</label>
+                  <label for="params-json-input" class="b3-label">Parameters JSON</label>
                   <textarea id="params-json-input" class="mono code-textarea" rows="6" spellcheck="false"></textarea>
                 </div>
 
@@ -255,53 +430,65 @@
                 </label>
 
                 <div class="rerun-bar">
-                  <button type="button" class="btn btn-primary btn-rerun" id="rerun-btn" disabled>
-                    <span id="rerun-btn-label">Re-run in 50 ms Sandbox</span>
+                  <button type="button" class="b3-btn b3-btn-brand btn-rerun" id="rerun-btn" disabled>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <polygon points="6 3 20 12 6 21 6 3"/>
+                    </svg>
+                    <span id="rerun-btn-label">Re-run in sandbox</span>
                     <kbd class="kbd-inline mono" aria-hidden="true">&#8984;&#9166;</kbd>
                   </button>
-                  <div class="sandbox-telemetry mono" id="sandbox-telemetry">
-                    <span>Ready</span>
-                  </div>
                 </div>
 
-                <!-- Latest Metric Strip with Delta vs Baseline -->
-                <div class="metrics-strip" id="metrics-strip" aria-label="Empirical metrics"></div>
+                <div class="sandbox-telemetry" id="sandbox-telemetry">
+                  <span>Ready to run parameter sweep</span>
+                </div>
+
+                <!-- Extra Empirical Metrics (shown cleanly if >2 metrics exist) -->
+                <div class="extra-metrics-wrap" id="extra-metrics-wrap" hidden>
+                  <span class="b3-group-label">All run metrics</span>
+                  <ul class="b3-rows extra-metrics-list" id="metrics-strip"></ul>
+                </div>
               </div>
             </section>
           </div>
 
-          <!-- Empirical Benchmark Chart & Run Comparison Table -->
-          <section class="panel" aria-label="Empirical benchmark visualization and runs">
-            <div class="panel-head">
+          <!-- Empirical Benchmark Plot & Run History Card -->
+          <section class="b3-card" data-kind="box" aria-label="Empirical benchmark visualization and runs">
+            <div class="b3-panel-head">
               <div>
-                <h2>Empirical Benchmark Plot</h2>
-                <span class="panel-sub mono" id="active-run-caption">Baseline run</span>
+                <h2 class="b3-heading">Empirical benchmark plot</h2>
+                <span class="b3-label" id="active-run-caption">Baseline run</span>
               </div>
               <div class="panel-head-controls">
-                <span class="mono panel-meta" id="chart-timing-pill"></span>
-                <button type="button" class="btn btn-secondary btn-sm mono" id="download-svg-btn" disabled>Download .svg</button>
+                <span class="b3-label tabular-nums" id="chart-timing-pill"></span>
+                <button type="button" class="b3-btn b3-btn-raised" data-size="sm" id="download-svg-btn" disabled>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>
+                  </svg>
+                  <span>Download SVG</span>
+                </button>
               </div>
             </div>
-            <div class="panel-body">
+            <div class="b3-card-body">
               <div class="chart-frame" id="chart-frame">
-                <div class="chart-placeholder mono">Waiting for sandbox benchmark output...</div>
+                <div class="chart-placeholder">Waiting for sandbox benchmark output...</div>
               </div>
 
               <div class="runs-section">
-                <div class="sub-label-row">
-                  <span class="sub-label mono" id="runs-table-caption">EXPERIMENT RUN HISTORY &amp; BASELINE DIFF</span>
-                  <span class="mono panel-meta" id="runs-count-label">0 runs</span>
+                <div class="section-sub-head">
+                  <span class="b3-group-label" id="runs-table-caption">Experiment run history</span>
+                  <span class="b3-label tabular-nums" id="runs-count-label">0 runs</span>
                 </div>
                 <div tabindex="0" role="region" aria-labelledby="runs-table-caption" class="table-wrapper">
-                  <table class="runs-table" id="runs-table">
+                  <table class="b3-table runs-table" id="runs-table">
                     <thead>
                       <tr>
                         <th scope="col">Run</th>
                         <th scope="col">Kind</th>
                         <th scope="col">Parameters</th>
                         <th scope="col">Metrics</th>
-                        <th scope="col">Delta vs Baseline</th>
-                        <th scope="col">Sandbox ms</th>
+                        <th scope="col">Delta vs baseline</th>
+                        <th scope="col">Runtime</th>
                         <th scope="col">Status</th>
                       </tr>
                     </thead>
@@ -312,47 +499,38 @@
             </div>
           </section>
 
-          <!-- Tabbed Code & Output Inspector -->
-          <section class="panel" aria-label="Generated code and sandbox logs">
-            <div class="panel-head code-panel-head">
-              <div class="tablist" role="tablist" aria-label="Code and output files" id="code-tablist">
-                <button type="button" role="tab" id="tab-algorithm" aria-selected="true" data-panel="panel-algorithm">algorithm.py</button>
-                <button type="button" role="tab" id="tab-tests" aria-selected="false" data-panel="panel-tests">test_algorithm.py</button>
-                <button type="button" role="tab" id="tab-benchmark" aria-selected="false" data-panel="panel-benchmark">benchmark.py</button>
-                <button type="button" role="tab" id="tab-output" aria-selected="false" data-panel="panel-output">stdout / stderr</button>
+          <!-- Tests & Sandbox Output Inspector Card -->
+          <section class="b3-card" data-kind="box" aria-label="Unit tests and sandbox output">
+            <div class="b3-panel-head">
+              <div class="b3-seg" role="tablist" aria-label="Tests and sandbox logs" id="code-tablist">
+                <button type="button" role="tab" id="tab-tests" aria-selected="true" data-panel="panel-tests">test_algorithm.py</button>
+                <button type="button" role="tab" id="tab-output" aria-selected="false" data-panel="panel-output">Sandbox output</button>
                 <button type="button" role="tab" id="tab-events" aria-selected="false" data-panel="panel-events">Events</button>
               </div>
               <div class="panel-head-controls">
-                <button type="button" class="btn btn-ghost btn-sm mono" id="toggle-edit-algo">Edit code</button>
-                <button type="button" class="btn btn-secondary btn-sm mono" id="copy-code-btn">Copy</button>
+                <button type="button" class="b3-btn b3-btn-raised" data-size="xs" id="copy-code-btn">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
+                  </svg>
+                  <span id="copy-code-label">Copy</span>
+                </button>
               </div>
             </div>
-            <div class="code-panels">
-              <div role="tabpanel" id="panel-algorithm" aria-labelledby="tab-algorithm" tabindex="0">
-                <div class="panel-inner">
-                  <div class="code-viewer mono" id="code-algorithm"></div>
-                  <textarea class="code-editor mono" id="editor-algorithm" spellcheck="false" hidden aria-label="Edit algorithm.py"></textarea>
-                </div>
-              </div>
-              <div role="tabpanel" id="panel-tests" aria-labelledby="tab-tests" hidden="until-found">
+            <div class="b3-card-body code-panels">
+              <div role="tabpanel" id="panel-tests" aria-labelledby="tab-tests" tabindex="0">
                 <div class="panel-inner">
                   <div class="code-viewer mono" id="code-tests"></div>
-                </div>
-              </div>
-              <div role="tabpanel" id="panel-benchmark" aria-labelledby="tab-benchmark" hidden="until-found">
-                <div class="panel-inner">
-                  <div class="code-viewer mono" id="code-benchmark"></div>
                 </div>
               </div>
               <div role="tabpanel" id="panel-output" aria-labelledby="tab-output" hidden="until-found">
                 <div class="panel-inner">
                   <div class="output-split">
                     <div>
-                      <div class="sub-label mono">STDOUT</div>
+                      <div class="b3-label">Standard output</div>
                       <pre class="terminal-box mono" id="run-stdout">(empty)</pre>
                     </div>
                     <div>
-                      <div class="sub-label mono">STDERR</div>
+                      <div class="b3-label">Standard error</div>
                       <pre class="terminal-box terminal-err mono" id="run-stderr">(empty)</pre>
                     </div>
                   </div>

@@ -188,6 +188,14 @@ def create_app(
     async def b3iq_ui_css() -> FileResponse:
         return _serve_static("b3iq-ui.css", "text/css; charset=utf-8")
 
+    @app.get("/manrope.woff2")
+    async def manrope_woff2() -> FileResponse:
+        return _serve_static("manrope.woff2", "font/woff2")
+
+    @app.get("/geist-mono.woff2")
+    async def geist_mono_woff2() -> FileResponse:
+        return _serve_static("geist-mono.woff2", "font/woff2")
+
     @app.get("/styles.css")
     async def styles_css() -> FileResponse:
         return _serve_static("styles.css", "text/css; charset=utf-8")
@@ -207,6 +215,7 @@ def create_app(
             ".js": "application/javascript; charset=utf-8",
             ".svg": "image/svg+xml",
             ".html": "text/html; charset=utf-8",
+            ".woff2": "font/woff2",
         }
         ext = Path(filename).suffix.lower()
         return _serve_static(filename, media_map.get(ext, "application/octet-stream"))
