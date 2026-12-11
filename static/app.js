@@ -22,6 +22,7 @@
     jsonParamsMode: false,
     editAlgoMode: false,
     eventSource: null,
+    pollTimer: null,
     rerunning: false,
   };
 
@@ -781,6 +782,10 @@
       state.eventSource.close();
       state.eventSource = null;
     }
+    if (state.pollTimer) {
+      clearInterval(state.pollTimer);
+      state.pollTimer = null;
+    }
   }
 
   async function refreshNotebookList() {
@@ -865,11 +870,41 @@
     }
 
     es.onerror = () => {
-      // Browser auto-reconnects unless stream closed; check if completed
+      // Browser auto-reconnects unless stream closed; polling fallback keeps progress live
       if (state.notebook && (state.notebook.status === "completed" || state.notebook.status === "failed")) {
         closeEventStream();
       }
     };
+
+    // Lightweight polling fallback so live runs never stall if a reverse proxy buffers SSE
+    state.pollTimer = setInterval(async () => {
+      if (state.activeId !== notebookId) {
+        closeEventStream();
+        return;
+      }
+      try {
+        const d = await apiFetch(`./api/notebooks/${encodeURIComponent(notebookId)}`);
+        if (state.activeId !== notebookId) return;
+        state.notebook = d.notebook;
+        state.runs = d.runs || [];
+        state.baselineRun = d.baseline_run || state.runs.find((r) => r.kind === "baseline") || null;
+        state.events = d.events || state.events;
+        if (!state.selectedRunId && state.runs[0]) state.selectedRunId = state.runs[0].id;
+        if (!Object.keys(state.currentParams).length && state.notebook.default_params) {
+          state.currentParams = { ...state.notebook.default_params };
+        }
+        renderNotebook();
+        if (d.notebook.status === "completed" || d.notebook.status === "failed") {
+          closeEventStream();
+          if (d.notebook.status === "failed" && d.notebook.last_error) {
+            showAlert(d.notebook.last_error.code, d.notebook.last_error.detail);
+          }
+          refreshNotebookList().catch(() => {});
+        }
+      } catch (_err) {
+        // Keep polling on transient error
+      }
+    }, 2500);
   }
 
   /* ===== Actions: Search arXiv, Start Reproduction, 50ms Re-run, Delete ===== */
@@ -1144,14 +1179,16 @@
       state.config = cfg;
       state.notebooks = listData.notebooks || [];
 
-      els.authPill.textContent = cfg.demo_mode ? "demo mode" : `${cfg.auth_mode} · ${cfg.model}`;
+      const authShort = cfg.auth_mode === "sandbox-grant" ? "grant" : cfg.auth_mode;
+      els.authPill.textContent = cfg.demo_mode ? "demo mode" : `${authShort} · ${cfg.model}`;
       els.authPill.className = `status-pill mono ${cfg.demo_mode ? "demo" : "ok"}`;
 
       renderQuickPicks();
       renderNotebookList();
 
       if (state.notebooks.length) {
-        await loadNotebook(state.notebooks[0].id);
+        const preferred = state.notebooks.find((n) => n.status === "completed") || state.notebooks[0];
+        await loadNotebook(preferred.id);
       } else {
         renderNotebook();
       }

@@ -40,7 +40,7 @@ Return STRICT JSON only (no markdown outside the JSON object) with these exact k
 }
 
 Requirements:
-- Keep computation lightweight so unit tests + benchmark finish in under 3 seconds on 2 vCPUs.
+- Keep computation lightweight so unit tests + benchmark finish in under 3 seconds on 1 vCPU.
 - Zero network calls, zero file downloads, zero external datasets.
 - Ensure every metric in metrics is a finite int or float.
 - Provide 3 to 5 interactive hyperparameters in param_schema that meaningfully affect benchmark output.
@@ -582,7 +582,7 @@ class PaperLabOrchestrator:
 
         t_total_start = time.perf_counter()
         sbx = await self.client.create_runner_sandbox(
-            vcpu=2,
+            vcpu=1,
             memory_mib=1024,
             timeout_s=120,
             metadata={"notebook": notebook_id},

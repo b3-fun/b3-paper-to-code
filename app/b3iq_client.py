@@ -281,7 +281,7 @@ class B3IQClient:
     async def create_runner_sandbox(
         self,
         *,
-        vcpu: int = 2,
+        vcpu: int = 1,
         memory_mib: int = 1024,
         timeout_s: int = 120,
         metadata: dict[str, str] | None = None,

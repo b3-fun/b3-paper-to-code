@@ -49,7 +49,7 @@ def _make_settings(tmp_path: Path, *, demo_mode: bool = False) -> Settings:
         app_name="b3-paper-to-code",
         b3iq_api_url="http://127.0.0.1:7700",
         b3iq_api_key=None,
-        b3iq_model="b3iq/default",
+        b3iq_model="b3os/default",
         b3iq_sandbox_id="sbx_01head00000000000000000000",
         data_dir=tmp_path,
         db_path=tmp_path / "notebooks.db",
@@ -191,7 +191,7 @@ class MockB3IQGateway:
                 200,
                 json={
                     "id": f"chatcmpl_{self.chat_calls}",
-                    "model": "b3iq/default",
+                    "model": "b3os/default",
                     "choices": [{"index": 0, "message": {"role": "assistant", "content": content}}],
                     "usage": {"prompt_tokens": 120, "completion_tokens": 240},
                 },
@@ -449,10 +449,12 @@ def test_papers_search_and_full_self_repair_pipeline_and_rerun(tmp_path: Path) -
         assert len(detail["runs"]) == 2  # failed attempt + passing baseline
         assert detail["baseline_run"]["svg_chart"].startswith("<svg")
 
-        # Verify every created sandbox used code-interpreter + egress deny + zero secrets + was deleted!
+        # Verify every created sandbox used warm-pool code-interpreter + egress deny + zero secrets + was deleted!
         assert len(gw.created_sandboxes) == 2
         for sbx in gw.created_sandboxes:
             assert sbx["payload"]["template"] == "code-interpreter"
+            assert sbx["payload"]["vcpu"] == 1
+            assert sbx["payload"]["memory_mib"] == 1024
             assert sbx["payload"]["egress"] == {"mode": "deny"}
             assert "secrets" not in sbx["payload"]
         assert set(gw.deleted_sandboxes) == {s["id"] for s in gw.created_sandboxes}

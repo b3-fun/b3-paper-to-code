@@ -192,6 +192,8 @@ kbd,
 
 .sidebar-meta {
   display: flex;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
   padding: 0 14px 10px;
   border-bottom: 1px solid var(--border);
@@ -205,6 +207,10 @@ kbd,
   border: 1px solid var(--border);
   background: var(--bg-surface);
   color: var(--text-secondary);
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .status-pill.ok {
@@ -893,6 +899,10 @@ kbd,
   background: var(--bg-canvas);
   font-size: 12px;
   color: var(--text-muted);
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .step-idx {
@@ -901,6 +911,7 @@ kbd,
   border-radius: 4px;
   display: inline-grid;
   place-items: center;
+  flex-shrink: 0;
   font-size: 10.5px;
   border: 1px solid var(--border-strong);
 }

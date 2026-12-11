@@ -1,10 +1,10 @@
 version: 1
-name: b3-paper-to-code
-description: arXiv Paper-to-Reproducible-Benchmark Studio — fetches papers via keyless arXiv and Wikipedia packs, synthesizes runnable Python + unit tests + parameterized benchmarks with b3iq/default, self-repairs inside isolated Firecracker code-interpreter sandboxes, and lets users tweak hyperparameters live.
+name: paper-to-code
+description: arXiv Paper-to-Reproducible-Benchmark Studio — fetches papers via keyless arXiv and Wikipedia packs, synthesizes runnable Python + unit tests + parameterized benchmarks with b3os/default, self-repairs inside isolated Firecracker code-interpreter sandboxes, and lets users tweak hyperparameters live.
 
 infer:
   models:
-    - id: b3iq/default
+    - id: b3os/default
       kind: chat
       min_context_tokens: 16384
 
@@ -16,7 +16,7 @@ actions:
 sandboxes:
   - name: runner
     template: code-interpreter
-    vcpu: 2
+    vcpu: 1
     memory_mib: 1024
 
 volumes:
@@ -40,7 +40,7 @@ services:
       - { volume: notebooks, path: /data }
     env:
       DATA_DIR: /data
-      B3IQ_MODEL: b3iq/default
+      B3IQ_MODEL: b3os/default
       PYTHONUNBUFFERED: "1"
     ports:
       - { port: 8000, access: public, first_byte_s: 95 }
@@ -50,7 +50,7 @@ services:
     vcpu: 2
     memory_mib: 2048
     uses:
-      - model/b3iq/default
+      - model/b3os/default
       - vision
       - pack/io.b3os/arxiv
       - pack/io.b3os/wikipedia

@@ -1,6 +1,12 @@
 # b3-paper-to-code
 
-[![Deploy on B3IQ](https://b3iq.org/button.svg)](https://b3iq.org/deploy?repo=https://github.com/b3-fun/b3-paper-to-code)
+<a href="https://b3iq.org/deploy?repo=https://github.com/b3-fun/b3-paper-to-code">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/deploy-on-b3iq-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="./assets/deploy-on-b3iq-light.svg">
+    <img alt="Deploy on B3IQ" src="./assets/deploy-on-b3iq-dark.svg">
+  </picture>
+</a>
 
 Give it an arXiv paper ID (`1706.03762`, `2106.09685`, `2305.14314`) or a search query. It pulls the paper from arXiv, gathers concept definitions from Wikipedia, writes a self-contained Python implementation with unit tests and a parameterized benchmark, verifies the code inside an isolated Firecracker sandbox, repairs failing tests on its own, and plots the empirical results as SVG.
 
@@ -24,7 +30,7 @@ Or click the button above to deploy directly from GitHub. Inside B3IQ, the servi
 | --- | --- | --- |
 | Paper lookup | `io.b3os/arxiv` (`search`, `get-papers`) | Fetches Atom 1.0 XML metadata, authors, categories, and abstracts |
 | Concept context | `io.b3os/wikipedia` (`search`, `get-summary`) | Retrieves concise background definitions for key terms in the paper |
-| Code synthesis & repair | `b3iq/default` (`/v1/infer/chat/completions`) | Generates `algorithm.py`, `test_algorithm.py`, `benchmark.py`, equations, and slider schemas; patches failures from stderr |
+| Code synthesis & repair | `b3os/default` (`/v1/infer/chat/completions`) | Generates `algorithm.py`, `test_algorithm.py`, `benchmark.py`, equations, and slider schemas; patches failures from stderr |
 | Isolated execution | `sandbox/runner` (`code-interpreter`, `egress: deny`) | Runs `unittest` and parameterized benchmarks with zero network access and zero secrets, destroyed in `finally` after every run |
 | State persistence | Mounted Volume (`/data/notebooks.db`) | SQLite in WAL mode (`synchronous = NORMAL`) storing notebooks, runs, metrics, SVG charts, and SSE event history |
 | Smoke evaluations | `evals` (`repro-smoke`) | Validates schema, executable functions, and reproducibility rubric via `POST /api/eval` |
@@ -33,8 +39,8 @@ Or click the button above to deploy directly from GitHub. Inside B3IQ, the servi
 
 1. **Fetch paper**: `POST /api/notebooks` accepts either a bare arXiv ID (`2211.17192`), an `arxiv.org` URL, or a topic string. Explicit IDs call `io.b3os/arxiv/get-papers@1`; topic queries call `io.b3os/arxiv/search@1`.
 2. **Pull background**: Key technical terms from the title and abstract are resolved through `io.b3os/wikipedia/search@1` and `get-summary@1`.
-3. **Synthesize**: `b3iq/default` generates pure-Python code (`algorithm.py`, `test_algorithm.py`, `benchmark.py`), extracted equations, and typed hyperparameter ranges.
-4. **Verify and self-repair**: The orchestrator creates a fresh `code-interpreter` microVM with `egress: deny`, writes the three files under `/workspace`, runs `python3 -m unittest discover`, and executes `benchmark.py --params '...'`. If tests or the benchmark exit non-zero, stderr goes back to `b3iq/default` for up to `max_repair_attempts` patches, each re-tested in a clean microVM.
+3. **Synthesize**: `b3os/default` generates pure-Python code (`algorithm.py`, `test_algorithm.py`, `benchmark.py`), extracted equations, and typed hyperparameter ranges.
+4. **Verify and self-repair**: The orchestrator creates a fresh `code-interpreter` microVM (`1 vCPU / 1024 MiB`, `egress: deny`), writes the three files under `/workspace`, runs `python3 -m unittest discover`, and executes `benchmark.py --params '...'`. If tests or the benchmark exit non-zero, stderr goes back to `b3os/default` for up to `max_repair_attempts` patches, each re-tested in a clean microVM.
 5. **Tweak and re-run**: `POST /api/notebooks/{id}/rerun` launches a new sandbox with updated parameters (and optional `algorithm.py` edits), records `sandbox_create_ms` and `sandbox_exec_ms`, renders an updated SVG plot, and computes per-metric deltas against the baseline run.
 
 ## Local development

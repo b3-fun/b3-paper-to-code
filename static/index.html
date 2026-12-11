@@ -86,7 +86,7 @@
               type="text"
               id="paper-input"
               name="query"
-              placeholder="Enter arXiv ID (1706.03762, 2305.14314) or topic search..."
+              placeholder="arXiv ID (1706.03762, 2305.14314) or topic search..."
               spellcheck="false"
               required
             >
@@ -130,11 +130,11 @@
             <div class="welcome-eyebrow mono">B3IQ // ZERO-KEY REPRODUCIBLE RESEARCH LAB</div>
             <h1>Turn any arXiv paper into verified, tweakable Python benchmarks.</h1>
             <p class="welcome-desc">
-              Pulls papers directly from <code class="mono">io.b3os/arxiv</code> and background concepts from
-              <code class="mono">io.b3os/wikipedia</code>, synthesizes runnable code and unit tests via
-              <code class="mono">b3iq/default</code>, self-repairs inside an isolated Firecracker
-              <code class="mono">code-interpreter</code> sandbox (<code class="mono">egress: deny</code>),
-              and lets you sweep hyperparameters live.
+              Pulls papers from <code class="mono">io.b3os/arxiv</code> and concepts from
+              <code class="mono">io.b3os/wikipedia</code>, synthesizes runnable Python + unit tests via
+              <code class="mono">b3os/default</code>, self-repairs inside warm Firecracker
+              <code class="mono">code-interpreter</code> sandboxes (<code class="mono">egress: deny</code>),
+              and plots live parameter sweeps.
             </p>
             <div class="quickpicks-header mono">CLASSIC PAPERS — CLICK TO REPRODUCE</div>
             <div class="quickpicks-grid" id="quickpicks-grid"></div>
@@ -247,7 +247,7 @@
 
                 <label class="checkbox-row">
                   <input type="checkbox" id="override-code-toggle">
-                  <span>Include inline edits from <code class="mono">algorithm.py</code> tab &amp; re-run unit tests</span>
+                  <span>Include inline <code class="mono">algorithm.py</code> edits &amp; re-run tests</span>
                 </label>
 
                 <div class="rerun-bar">
