@@ -158,47 +158,31 @@
     return data;
   }
 
-  /* ===== Theme Management (Modern Web Guidance two-state override synced with OS & tabs) ===== */
-  function getSystemScheme() {
-    return window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+  /* ===== Theme Management (B3IQ Light Zinc default + Dark Zinc toggle) ===== */
+  function applyTheme(stored) {
+    const mode = stored === "dark" ? "dark" : "light";
+    const meta = document.querySelector('meta[name="color-scheme"]');
+    if (meta) meta.content = mode;
+    document.documentElement.dataset.theme = mode;
   }
 
-  function applyTheme(stored) {
-    const meta = document.querySelector('meta[name="color-scheme"]');
-    if (stored === "light" || stored === "dark") {
-      meta.content = stored;
-      document.documentElement.dataset.theme = stored;
-    } else {
-      meta.content = "dark light";
-      document.documentElement.dataset.theme = getSystemScheme();
-    }
-  }
+  applyTheme(document.documentElement.dataset.theme || "light");
 
   function toggleTheme() {
-    const current = document.documentElement.dataset.theme === "light" ? "light" : "dark";
+    const current = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
     const target = current === "dark" ? "light" : "dark";
-    const sys = getSystemScheme();
+    applyTheme(target);
     try {
-      if (target === sys) {
-        localStorage.removeItem(THEME_KEY);
-        applyTheme(null);
-      } else {
-        localStorage.setItem(THEME_KEY, target);
-        applyTheme(target);
-      }
+      localStorage.setItem(THEME_KEY, target);
     } catch (_err) {
-      applyTheme(target);
+      // ignore storage errors in private mode
     }
   }
 
   window.addEventListener("storage", (ev) => {
-    if (ev.key === THEME_KEY) applyTheme(ev.newValue);
-  });
-
-  window.matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => {
-    let saved = null;
-    try { saved = localStorage.getItem(THEME_KEY); } catch (_e) {}
-    if (!saved) applyTheme(null);
+    if (ev.key === THEME_KEY && (ev.newValue === "light" || ev.newValue === "dark")) {
+      applyTheme(ev.newValue);
+    }
   });
 
   /* ===== Accessible Tabs (Modern Web Guidance) ===== */

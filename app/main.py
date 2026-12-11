@@ -184,6 +184,10 @@ def create_app(
     async def index() -> FileResponse:
         return _serve_static("index.html", "text/html; charset=utf-8")
 
+    @app.get("/b3iq-ui.css")
+    async def b3iq_ui_css() -> FileResponse:
+        return _serve_static("b3iq-ui.css", "text/css; charset=utf-8")
+
     @app.get("/styles.css")
     async def styles_css() -> FileResponse:
         return _serve_static("styles.css", "text/css; charset=utf-8")
