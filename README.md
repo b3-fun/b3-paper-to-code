@@ -56,7 +56,7 @@ Enter an arXiv ID (`1706.03762`, `2106.09685`, `2305.14314`) or topic to pull th
   <img src="./assets/stack-comparison.png" alt="B3IQ vs. DIY Stack — Paper to Code" width="880" />
 </p>
 
-<p align="center"><em>Right-sized 512 MiB B3IQ service with Qwen 3.5 9B FP8 token parity (Dec 2026 list prices; solo hobby free tiers differ). Methodology and raw JSON in [b3-fun/b3-platform-benchmarks](https://github.com/b3-fun/b3-platform-benchmarks).</em></p>
+<p align="center"><em>Right-sized 512 MiB B3IQ service with Qwen 3.5 9B FP8 token parity (Dec 2026 list prices; solo hobby free tiers differ). Methodology and raw JSON in <a href="https://github.com/b3-fun/b3-platform-benchmarks">b3-fun/b3-platform-benchmarks</a>.</em></p>
 
 <details>
 <summary><strong>View full 3-tier cost breakdown (Solo / Team / Scale)</strong></summary>
