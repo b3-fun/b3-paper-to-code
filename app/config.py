@@ -15,8 +15,6 @@ def _env_bool(name: str, default: bool = False) -> bool:
 @dataclass(frozen=True)
 class Settings:
     app_name: str
-    b3iq_api_url: str
-    b3iq_api_key: str | None
     b3iq_model: str
     b3iq_sandbox_id: str | None
     data_dir: Path
@@ -24,30 +22,8 @@ class Settings:
     demo_mode: bool
     max_concurrent_runs: int
 
-    @property
-    def in_sandbox(self) -> bool:
-        return self.b3iq_api_url.startswith("http://127.0.0.1") or self.b3iq_api_url.startswith(
-            "http://localhost"
-        )
-
-    @property
-    def auth_mode(self) -> str:
-        if self.demo_mode:
-            return "demo"
-        if self.b3iq_api_key and self.b3iq_api_key != "in-sandbox":
-            return "api-key"
-        return "sandbox-grant"
-
 
 def load_settings() -> Settings:
-    api_url = (
-        os.getenv("B3IQ_API_URL")
-        or os.getenv("B3OS_API_URL")
-        or "http://127.0.0.1:7700"
-    ).rstrip("/")
-    api_key = os.getenv("B3IQ_API_KEY") or os.getenv("B3OS_API_KEY") or None
-    if api_key is not None:
-        api_key = api_key.strip() or None
     model = (
         os.getenv("B3IQ_MODEL")
         or os.getenv("B3OS_MODEL")
@@ -67,8 +43,6 @@ def load_settings() -> Settings:
         max_runs = 4
     return Settings(
         app_name="b3-paper-to-code",
-        b3iq_api_url=api_url,
-        b3iq_api_key=api_key,
         b3iq_model=model,
         b3iq_sandbox_id=sandbox_id,
         data_dir=data_dir,

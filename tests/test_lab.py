@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -10,10 +11,11 @@ from typing import Any
 
 import httpx
 import pytest
+from b3iq import ERROR_CATALOG, AsyncB3IQ
 from fastapi.testclient import TestClient
 
 from app.arxiv_parser import extract_arxiv_id, extract_concept_terms, parse_arxiv_atom
-from app.b3iq_client import B3IQClient
+from app.b3iq_client import B3IQClient, B3IQError
 from app.charts import render_benchmark_svg, sanitize_svg
 from app.config import Settings
 from app.db import NotebookStore
@@ -47,8 +49,6 @@ SAMPLE_ARXIV_ATOM = """<?xml version='1.0' encoding='UTF-8'?>
 def _make_settings(tmp_path: Path, *, demo_mode: bool = False) -> Settings:
     return Settings(
         app_name="b3-paper-to-code",
-        b3iq_api_url="http://127.0.0.1:7700",
-        b3iq_api_key=None,
         b3iq_model="b3os/default",
         b3iq_sandbox_id="sbx_01head00000000000000000000",
         data_dir=tmp_path,
@@ -56,6 +56,32 @@ def _make_settings(tmp_path: Path, *, demo_mode: bool = False) -> Settings:
         demo_mode=demo_mode,
         max_concurrent_runs=2,
     )
+
+
+def problem(code: str, detail: str, *, retry_after: str | None = None) -> httpx.Response:
+    """An error as the API sends it: an RFC 9457 problem with the status and title the API gives that code."""
+    status, _, title = ERROR_CATALOG[code]
+    headers = {"content-type": "application/problem+json"}
+    if retry_after is not None:
+        headers["retry-after"] = retry_after
+    return httpx.Response(
+        status,
+        headers=headers,
+        json={
+            "type": f"https://docs.b3iq.org/errors#{code}",
+            "title": title,
+            "status": status,
+            "code": code,
+            "detail": detail,
+        },
+    )
+
+
+def _client(cfg: Settings, handler: Any, *, max_retries: int = 3) -> B3IQClient:
+    """The app's client on a mock API: the SDK sends every call to `handler`, as it would from inside the service."""
+    http = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    sdk = AsyncB3IQ(node_url="http://127.0.0.1:7700", api_key=None, http_client=http, max_retries=max_retries)
+    return B3IQClient(cfg, sdk=sdk)
 
 
 class MockB3IQGateway:
@@ -84,10 +110,7 @@ class MockB3IQGateway:
         self.calls.append((method, path, body))
 
         if self.upstream_down:
-            return httpx.Response(
-                503,
-                json={"error": {"code": "service_unavailable", "message": "B3IQ node unavailable"}},
-            )
+            return problem("node_unavailable", "B3IQ node unavailable", retry_after="0")
 
         if method == "POST" and path == "/v1/actions/call":
             ref = body.get("ref", "")
@@ -137,7 +160,7 @@ class MockB3IQGateway:
                         "timing": {"total_ms": 8.4},
                     },
                 )
-            return httpx.Response(404, json={"error": {"code": "unknown_action", "message": ref}})
+            return problem("action_not_found", ref)
 
         if method == "POST" and path == "/v1/infer/chat/completions":
             self.chat_calls += 1
@@ -279,7 +302,7 @@ class MockB3IQGateway:
             self.deleted_sandboxes.append(sbx_id)
             return httpx.Response(200, json={"id": sbx_id, "status": "stopped"})
 
-        return httpx.Response(404, json={"error": {"code": "not_found", "message": path}})
+        return problem("route_not_found", path)
 
 
 # ===== Unit Tests =====
@@ -384,7 +407,7 @@ def test_sqlite_store_wal_and_cascade(tmp_path: Path) -> None:
 def test_healthz_static_assets_and_cache_control(tmp_path: Path) -> None:
     cfg = _make_settings(tmp_path)
     gw = MockB3IQGateway()
-    client = B3IQClient(cfg, transport=httpx.MockTransport(gw.handler))
+    client = _client(cfg, gw.handler)
     app = create_app(settings=cfg, client=client)
 
     with TestClient(app) as tc:
@@ -423,7 +446,7 @@ def test_healthz_static_assets_and_cache_control(tmp_path: Path) -> None:
 def test_papers_search_and_full_self_repair_pipeline_and_rerun(tmp_path: Path) -> None:
     cfg = _make_settings(tmp_path)
     gw = MockB3IQGateway(fail_first_test=True)
-    client = B3IQClient(cfg, transport=httpx.MockTransport(gw.handler))
+    client = _client(cfg, gw.handler)
     app = create_app(settings=cfg, client=client)
 
     with TestClient(app) as tc:
@@ -501,14 +524,16 @@ def test_papers_search_and_full_self_repair_pipeline_and_rerun(tmp_path: Path) -
 def test_upstream_failure_returns_honest_structured_error(tmp_path: Path) -> None:
     cfg = _make_settings(tmp_path, demo_mode=False)
     gw = MockB3IQGateway(upstream_down=True)
-    client = B3IQClient(cfg, transport=httpx.MockTransport(gw.handler), retry_delays=(0.0, 0.0, 0.0))
+    client = _client(cfg, gw.handler)
     app = create_app(settings=cfg, client=client)
 
     with TestClient(app) as tc:
         r = tc.get("/api/papers/search", params={"q": "1706.03762"})
         assert r.status_code == 503
         body = r.json()
-        assert body["error"]["code"] == "service_unavailable"
+        assert body["error"]["code"] == "node_unavailable"
+        assert body["error"]["endpoint"] == "/v1/actions/call"
+        assert "temporarily unavailable" in body["error"]["detail"]
 
         # Notebook run also records honest failure instead of faking demo data
         cr = tc.post("/api/notebooks", json={"arxiv_id_or_query": "1706.03762"})
@@ -519,13 +544,13 @@ def test_upstream_failure_returns_honest_structured_error(tmp_path: Path) -> Non
         nb = tc.get(f"/api/notebooks/{nb_id}").json()["notebook"]
         assert nb["status"] == "failed"
         assert nb["title"] == "1706.03762 (failed)"
-        assert nb["last_error"]["code"] == "service_unavailable"
+        assert nb["last_error"]["code"] == "node_unavailable"
 
 
 def test_eval_endpoint_contract(tmp_path: Path) -> None:
     cfg = _make_settings(tmp_path)
     gw = MockB3IQGateway()
-    client = B3IQClient(cfg, transport=httpx.MockTransport(gw.handler))
+    client = _client(cfg, gw.handler)
     app = create_app(settings=cfg, client=client)
 
     with TestClient(app) as tc:
@@ -617,21 +642,8 @@ def test_lora_demo_metrics_distinct_and_comparison_persisted(tmp_path: Path) -> 
 
 
 @pytest.mark.asyncio
-async def test_b3iq_client_retries_429_503_and_never_retries_4xx(tmp_path: Path) -> None:
-    from app.b3iq_client import B3IQError
-
-    cfg = Settings(
-        app_name="b3-paper-to-code",
-        b3iq_api_url="http://127.0.0.1:7700",
-        b3iq_api_key="in-sandbox",
-        b3iq_model="b3os/default",
-        b3iq_sandbox_id=None,
-        data_dir=tmp_path,
-        db_path=tmp_path / "retry.db",
-        demo_mode=False,
-        max_concurrent_runs=2,
-    )
-
+async def test_b3iq_client_retries_a_busy_api_and_never_retries_4xx(tmp_path: Path) -> None:
+    cfg = _make_settings(tmp_path)
     attempts = {"count": 0}
     seen_auth: list[tuple[str, str | None]] = []
 
@@ -639,49 +651,116 @@ async def test_b3iq_client_retries_429_503_and_never_retries_4xx(tmp_path: Path)
         seen_auth.append((request.url.path, request.headers.get("authorization")))
         if request.url.path == "/v1/sandboxes":
             attempts["count"] += 1
-            if attempts["count"] <= 2:
-                return httpx.Response(
-                    503 if attempts["count"] == 1 else 429,
-                    headers={"Retry-After": "0"},
-                    json={"error": {"code": "concurrency_limited", "message": "too many sandboxes"}},
-                )
-            return httpx.Response(201, json={"id": "sbx_recovered"})
+            if attempts["count"] == 1:
+                return problem("node_unavailable", "node restarting", retry_after="0")
+            if attempts["count"] == 2:
+                return problem("concurrency_limited", "too many sandboxes", retry_after="0")
+            return httpx.Response(201, json={"id": "sbx_recovered", "status": "running"})
         if request.url.path == "/v1/actions/call":
             attempts["count"] += 1
-            return httpx.Response(404, json={"error": {"code": "not_found", "message": "missing"}})
+            return problem("action_not_found", "missing")
         if request.url.path == "/v1/infer/chat/completions":
             return httpx.Response(
                 200,
                 json={"choices": [{"message": {"content": "ok"}}], "model": "b3os/default"},
             )
-        return httpx.Response(429, json={"error": {"code": "concurrency_limited", "message": "max concurrent reached"}})
+        return problem("concurrency_limited", "max concurrent reached", retry_after="0")
 
-    client = B3IQClient(cfg, transport=httpx.MockTransport(handler), retry_delays=(0.0, 0.0, 0.0))
+    client = _client(cfg, handler)
     try:
+        # A busy API is retried by the SDK until the sandbox is created.
         sbx = await client.create_runner_sandbox()
         assert sbx["id"] == "sbx_recovered"
+        assert sbx["_wall_ms"] >= 0
         assert attempts["count"] == 3
-        # Placeholder "in-sandbox" must NOT be sent on non-infer endpoints
-        assert seen_auth[0] == ("/v1/sandboxes", None)
 
-        # Infer endpoint MAY carry Bearer in-sandbox
+        # Inside the service the SDK sends no key: the service's grant authorizes every call, inference too.
         await client.chat_completion([{"role": "user", "content": "hi"}])
-        assert seen_auth[-1] == ("/v1/infer/chat/completions", "Bearer in-sandbox")
+        assert seen_auth[0] == ("/v1/sandboxes", None)
+        assert seen_auth[-1] == ("/v1/infer/chat/completions", None)
+        assert client.auth_mode == "sandbox-grant"
 
         # 404 must NOT be retried
         before = attempts["count"]
         with pytest.raises(B3IQError) as exc_info:
             await client.call_action("io.b3os/arxiv/search@1", {"query": "test"})
-        assert exc_info.value.status == 404
+        assert exc_info.value.to_dict() == {
+            "status": 404,
+            "code": "action_not_found",
+            "detail": "missing",
+            "endpoint": "/v1/actions/call",
+        }
         assert attempts["count"] == before + 1
 
         # Exhausted 429 concurrency_limited yields human-readable message
+        seen_auth.clear()
         with pytest.raises(B3IQError) as exc_429:
-            await client._request("GET", "/v1/other")
+            await client.exec_sandbox("sbx_recovered", ["python3", "-V"])
+        assert len(seen_auth) == 4
         assert exc_429.value.status == 429
+        assert exc_429.value.code == "concurrency_limited"
         assert "concurrency limit" in exc_429.value.detail.lower()
     finally:
         await client.aclose()
+
+
+@pytest.mark.asyncio
+async def test_b3iq_client_reports_chat_errors_timeouts_and_an_unreachable_api(tmp_path: Path) -> None:
+    # The chat route reports errors in the OpenAI shape. A call that gets no answer is a timeout or an unreachable API.
+    no_model = httpx.Response(404, json={"error": {"code": "model_not_available", "message": "No such model"}})
+    for answer, status, code in (
+        (no_model, 404, "model_not_available"),
+        (httpx.ReadTimeout("no answer"), 504, "upstream_timeout"),
+        (httpx.ConnectError("refused"), 502, "upstream_unreachable"),
+    ):
+
+        def fail(request: httpx.Request, answer: httpx.Response | Exception = answer) -> httpx.Response:
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+
+        client = _client(_make_settings(tmp_path), fail, max_retries=0)
+        try:
+            with pytest.raises(B3IQError) as exc_info:
+                await client.chat_completion([{"role": "user", "content": "hi"}])
+            assert (exc_info.value.status, exc_info.value.code) == (status, code)
+            assert exc_info.value.endpoint == "/v1/infer/chat/completions"
+        finally:
+            await client.aclose()
+
+
+def test_auth_mode_follows_how_the_sdk_authorizes_calls(tmp_path: Path) -> None:
+    def api(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={})
+
+    # On a developer's machine the SDK sends B3IQ_API_KEY to the API host.
+    with_key = AsyncB3IQ(
+        api_key="b3iq_key_test",
+        base_url="https://api.b3iq.test",
+        transport="http",
+        http_client=httpx.AsyncClient(transport=httpx.MockTransport(api)),
+    )
+    cfg = _make_settings(tmp_path)
+    app = create_app(settings=cfg, client=B3IQClient(cfg, sdk=with_key))
+    with TestClient(app) as tc:
+        assert tc.get("/healthz").json()["auth_mode"] == "api-key"
+        assert tc.get("/api/config").json()["auth_mode"] == "api-key"
+
+    # Demo mode makes no calls, whatever the SDK would use.
+    demo = _make_settings(tmp_path, demo_mode=True)
+    app = create_app(settings=demo, client=B3IQClient(demo, sdk=with_key))
+    with TestClient(app) as tc:
+        assert tc.get("/healthz").json()["auth_mode"] == "demo"
+
+
+def test_the_app_reaches_b3iq_only_through_the_sdk() -> None:
+    app_dir = Path(__file__).resolve().parent.parent / "app"
+    for module in sorted(app_dir.glob("*.py")):
+        code = module.read_text(encoding="utf-8")
+        for library in ("httpx", "requests", "aiohttp", "urllib.request"):
+            assert not re.search(rf"^\s*(import|from) {re.escape(library)}\b", code, re.M), (
+                f"app/{module.name} imports {library}: call B3IQ through the b3iq SDK"
+            )
 
 
 def test_export_python_handles_import_algorithm_module() -> None:
@@ -752,7 +831,7 @@ def test_benchmark_crash_not_marked_passing(tmp_path: Path) -> None:
                 )
         return orig_handler(request)
 
-    client = B3IQClient(cfg, transport=httpx.MockTransport(crash_bench_handler), retry_delays=(0.0, 0.0, 0.0))
+    client = _client(cfg, crash_bench_handler)
     app = create_app(settings=cfg, client=client)
     with TestClient(app) as tc:
         r = tc.post("/api/eval", json={"arxiv_id_or_query": "1706.03762", "max_repair_attempts": 0})
