@@ -78,7 +78,7 @@ Enter an arXiv ID (`1706.03762`, `2106.09685`, `2305.14314`) or topic to pull th
 npx b3iq deploy https://github.com/b3-fun/b3-paper-to-code
 
 # Local tests & offline demo
-uv run --with fastapi --with uvicorn --with httpx --with pytest pytest -v
+uv run --with-requirements requirements.txt --with pytest --with pytest-asyncio pytest -v
 DEMO_MODE=1 uv run --with-requirements requirements.txt uvicorn app.main:app --port 8000
 ```
 

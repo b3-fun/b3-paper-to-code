@@ -171,7 +171,7 @@ def create_app(
             "ok": db_ok,
             "app": cfg.app_name,
             "db": "ok" if db_ok else "error",
-            "auth_mode": cfg.auth_mode,
+            "auth_mode": b3_client.auth_mode,
             "model": cfg.b3iq_model,
             "demo_mode": cfg.demo_mode,
         }
@@ -225,7 +225,7 @@ def create_app(
         return {
             "app": cfg.app_name,
             "model": cfg.b3iq_model,
-            "auth_mode": cfg.auth_mode,
+            "auth_mode": b3_client.auth_mode,
             "demo_mode": cfg.demo_mode,
             "packs": ["io.b3os/arxiv", "io.b3os/wikipedia"],
             "sandbox_template": "code-interpreter",
